@@ -289,6 +289,7 @@ async function check() {
   const rows = dialog.locator(".cloud-version");
   await expect(rows.first()).toContainText("Bob");
   await expect(rows.nth(1)).toContainText("Alice");
+  await dialog.getByRole("button", { name: "Show changes" }).click();
   await expect(dialog.locator("del").first()).toHaveAttribute("title", "Bob removed");
   await expect(dialog.locator("ins").first()).toHaveAttribute("title", "Bob added");
   await choose(a, "Compare with", "Initial document");

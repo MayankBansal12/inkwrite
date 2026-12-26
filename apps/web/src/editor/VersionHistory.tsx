@@ -1,9 +1,12 @@
 import type { JSONContent } from "@tiptap/react";
-import { Check, ChevronLeft, ChevronRight, Copy, History, RotateCcw, X } from "lucide-react";
+import { Check, Copy, History, RotateCcw, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { previewPage } from "./historyPreview";
+import { HistoryFrame } from "./HistoryFrame";
+import { previewBody } from "./historyPreview";
 import { docKey, describe, load, type DraftInfo } from "./store";
 import "./history.css";
+import { Rewind } from "./Rewind";
+import { wordChanges, wordCount } from "./rewindStats";
 
 type Props = {
   theme:string;
@@ -48,7 +51,9 @@ export function plainText(node: JSONContent, math?:string[]): string {
   }
 }
 
-type Version = DraftInfo & { count?: number; draft?: boolean; checkpoint?:boolean };
+const fullDate = new Intl.DateTimeFormat(undefined, {month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"});
+
+type Version = DraftInfo & { words?: number; added?: number; removed?: number; count?: number; draft?: boolean; checkpoint?:boolean };
 
 // Group only identical documents, never just matching titles or excerpts.
 // Read one at a time to bound memory when versions contain large images.
@@ -57,6 +62,10 @@ async function readHistory(id:string, doc: JSONContent) {
   const list = [...(drafts ?? []), ...(versions ?? [])].sort((a, b) => b.date - a.date);
   const current: Version = { id: "", date: 0, ...describe(doc) };
   if (!list.length) return [current];
+  let newer = current;
+  let newerBlocks: string[] = [];
+  let text = plainText(doc);
+  current.words = wordCount(text);
   const groups = new Map<string, Version>();
   async function fingerprint(copy: JSONContent) {
     const data = new TextEncoder().encode(JSON.stringify(copy));
@@ -73,8 +82,23 @@ async function readHistory(id:string, doc: JSONContent) {
       existing.count = (existing.count ?? 1) + 1;
       existing.draft ||= draft;
       existing.checkpoint ||= entry.id.startsWith("writing-");
-    } else groups.set(key, { ...entry, draft });
+    } else {
+      const older = plainText(copy);
+      Object.assign(newer, wordChanges(older, text));
+      // The saved index marks an outgoing edit. Rewind follows the passage
+      // that changed since the preceding save, except for independent drafts.
+      const blocks = copy.content?.map(block => plainText(block)) ?? [];
+      if (newer.id.startsWith("writing-") && !newer.draft) {
+        const changed = newerBlocks.findIndex((line, i) => line !== blocks[i]);
+        newer.index = changed < 0 || blocks[changed + 1] === newerBlocks[changed] ? undefined : changed;
+      }
+      newerBlocks = blocks;
+      newer = { ...entry, draft, words: wordCount(older) };
+      groups.set(key, newer);
+      text = older;
+    }
   }
+  if (newer.id.startsWith("writing-") && !newer.draft) newer.index = undefined;
   return [...groups.values()];
 }
 
@@ -83,11 +107,15 @@ export function VersionHistory({ theme, id, doc, conflict, restore, close, prepa
   const frame = useRef<HTMLIFrameElement>(null);
   const dismiss = () => { dialog.current?.close(); close(); };
   const [entries, setEntries] = useState<Version[]>();
-  const [selection, select] = useState<DraftInfo>({ id: "", date: 0, ...describe(doc) });
-  const [preview, show] = useState<JSONContent>();
+  const current = useMemo<Version>(() => ({id:"",date:0,...describe(doc)}), [doc]);
+  const [selection, select] = useState<DraftInfo>(current);
+  const [loaded, show] = useState<{entry: DraftInfo; doc: JSONContent}>();
+  const [displayed, setDisplayed] = useState<typeof loaded>();
+  const [dragging, setDragging] = useState(false);
+  const preview = !dragging && loaded && displayed === loaded && loaded.entry.id === selection.id ? loaded.doc : undefined;
   const [error, fail] = useState("");
   const [copied, setCopied] = useState(false);
-  const page = useMemo(() => preview && previewPage(preview,theme), [preview,theme]);
+  const page = useMemo(() => loaded && previewBody(loaded.doc), [loaded]);
 
   useEffect(() => {
     const el = dialog.current!;
@@ -103,7 +131,10 @@ export function VersionHistory({ theme, id, doc, conflict, restore, close, prepa
   }, [id, doc]);
 
   useEffect(() => {
-    dialog.current?.querySelector("nav [aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "center" });
+    const reveal = () => dialog.current?.querySelector("nav [aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    reveal();
+    window.addEventListener("resize", reveal);
+    return () => window.removeEventListener("resize", reveal);
   }, [selection, entries]);
 
   useEffect(() => {
@@ -112,16 +143,15 @@ export function VersionHistory({ theme, id, doc, conflict, restore, close, prepa
       const copy = selection.id ? await load<JSONContent>(selection.id) : doc;
       if (!copy) throw new Error();
       if (selection.id) await prepare(copy);
-      if (!cancelled) show(copy);
+      if (!cancelled) show({entry:selection,doc:copy});
     };
-    read().catch(() => { if (!cancelled) fail("Couldn’t open this copy."); });
+    read().catch(() => { if (!cancelled) { show(undefined); fail("Couldn’t open this copy."); } });
     return () => { cancelled = true; };
   }, [selection, doc, prepare]);
 
   function choose(entry: DraftInfo) {
     if (selection.id === entry.id) return;
     fail("");
-    show(undefined);
     setCopied(false);
     select(entry);
   }
@@ -136,7 +166,6 @@ export function VersionHistory({ theme, id, doc, conflict, restore, close, prepa
     } catch { fail("Select the text in the preview and use Copy."); }
   }
 
-  const current: Version = { id: "", date: 0, ...describe(doc) };
   const index = entries?.findIndex(entry => entry.id === selection.id) ?? 0;
   const label = (entry: Version) => {
     if (!entry.id) return conflict ? "This tab’s draft" : entry.checkpoint ? "Current document · Saved version" : "Current document";
@@ -147,13 +176,15 @@ export function VersionHistory({ theme, id, doc, conflict, restore, close, prepa
     onClick={e => { if (e.target === e.currentTarget) dismiss(); }}>
     <div className="version-layout">
       <header><History size={18}/>Version history
-        {entries && entries.length > 2 && <div className="version-steps">
-          <button aria-label="Previous version" disabled={index <= 0} onClick={() => choose(entries[index-1])}><ChevronLeft size={16}/></button>
-          <span>{index+1} / {entries.length}</span>
-          <button aria-label="Next version" disabled={index >= entries.length-1} onClick={() => choose(entries[index+1])}><ChevronRight size={16}/></button>
-        </div>}
         <button aria-label="Close version history" onClick={dismiss}><X size={18}/></button>
       </header>
+      {entries && <Rewind
+        index={index} onDrag={setDragging}
+        moments={entries.map(entry => ({
+          ...entry, label: entry.date || (conflict ? "This tab’s draft" : "Current"),
+        }))}
+        choose={i => choose(entries[i])}
+      />}
       <nav aria-label="Saved versions">
         {(entries ?? [current]).map(entry =>
           <button key={entry.id} aria-pressed={selection.id === entry.id} onClick={() => choose(entry)}>
@@ -161,24 +192,16 @@ export function VersionHistory({ theme, id, doc, conflict, restore, close, prepa
             <strong>{entry.title || entry.preview || "Blank document"}</strong>
             {entry.title && entry.preview && entry.title !== entry.preview && <span>{entry.preview}</span>}
             {!!entry.date && <time title={new Date(entry.date).toLocaleString()}>
-              {new Date(entry.date).toLocaleString(undefined,{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})}
+              {fullDate.format(entry.date)}
             </time>}
           </button>)}
         {(!entries || entries.length === 1) && <p>{entries ? "Copies appear as you write, edit a drawing, replace the document or make conflicting edits in another tab." : "Loading…"}</p>}
       </nav>
-      <section>
+      <section aria-busy={!preview && !error}>
         {error && <p role="alert">{error}</p>}
-        {page && <iframe title="Read-only preview" ref={frame} sandbox="allow-same-origin" srcDoc={page}
-          onLoad={() => {
-            const content = frame.current?.contentDocument;
-            if (!content) return;
-            content.querySelectorAll("a").forEach(a => a.removeAttribute("href"));
-            content.addEventListener("keydown", e => { if (e.key === "Escape") dismiss(); });
-            if (selection.index == null) return;
-            const block = content.querySelector(".doc")?.children[selection.index];
-            block?.classList.add("changed");
-            block?.scrollIntoView({ block: "center" });
-          }}/>}
+        {page && <HistoryFrame frame={frame} theme={theme} html={page}
+          highlight={loaded?.entry.index} dragging={dragging || loaded?.entry.id !== selection.id}
+          close={dismiss} displayed={() => { if (displayed !== loaded) setDisplayed(loaded); }}/>}
       </section>
       <footer>
         <span>{!selection.id ? "Read-only preview" : conflict

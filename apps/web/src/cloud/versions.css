@@ -256,3 +256,47 @@
     flex-basis: 100%;
   }
 }
+
+.cloud-history:has(.rewind) {
+  height:min(810px,94dvh);
+}
+.cloud-history:has(.rewind) .versions-tools { padding-block:10px; }
+.cloud-history:has(.rewind) .versions-legend { padding-bottom:8px; }
+.versions-page[aria-busy=true] iframe { animation:rewind-wait 120ms 200ms forwards; pointer-events:none; }
+@keyframes rewind-wait { to { opacity:.55; } }
+@media (max-width:700px), (max-height:560px) {
+  .cloud-history:has(.rewind) { height:100dvh; }
+  .cloud-history:has(.rewind) header { padding-block:0; }
+  .cloud-history:has(.rewind) .versions-tools strong { display:none; }
+  .cloud-history:has(.rewind) .versions-tools:has(strong:only-child) { display:none; }
+  .cloud-history:has(.rewind) .versions-tools { padding-block:5px; }
+  .cloud-history:has(.rewind) footer { padding-top:8px; gap:5px; }
+}
+@media (max-height:560px) {
+  .cloud-history .versions-review { overflow:auto; }
+  .cloud-history :is(.versions-page,.versions-paper) { min-height:150px; }
+}
+.cloud-history .rewind-scale { inset-block:4px -12px; }
+.cloud-history .rewind-track { overflow:visible; }
+.cloud-history .rewind-scale svg { transform:scaleY(1.2); transform-origin:center; }
+.cloud-history .rewind-needle,.cloud-history .rewind-hover { top:-4px; bottom:14px; }
+.cloud-history .rewind-needle::before { top:calc(50% + 9px); }
+.cloud-history footer .cloud-primary:disabled { opacity:.55; cursor:default; }
+.cloud-history .versions-tools strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:28%; }
+@media(max-width:700px) {
+  .cloud-history:has(.rewind) footer { min-height:99px; }
+  .cloud-history:has(.rewind) .versions-controls {
+    display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start;
+  }
+  .cloud-history:has(.rewind) .versions-tools:has(label) { grid-column:2; grid-row:1; padding-left:0; }
+  .cloud-history:has(.rewind) .versions-tools label { justify-content:flex-end; }
+  .cloud-history:has(.rewind) .versions-tools label { font-size:0; gap:0; min-width:0; }
+  .cloud-history .versions-tools .choice-trigger { max-width:100%; font-size:12px; }
+  .cloud-history:has(.rewind) .versions-legend { grid-column:1; grid-row:1; min-height:44px; padding-block:5px; padding-right:0; gap:3px; }
+  .cloud-history:has(.rewind) .versions-legend button { flex-basis:100%; text-align:left; }
+  .cloud-history:has(.rewind) .versions-legend span { font-size:12px; }
+}
+.cloud-history .versions-controls { flex:none; }
+@media(prefers-reduced-motion:reduce) {
+  .versions-page[aria-busy=true] iframe { animation:none; }
+}

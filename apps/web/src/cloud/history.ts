@@ -99,6 +99,7 @@ export async function review(
   selected: number,
   compare: number,
   load: (after: number, through: number) => Promise<Page>,
+  checkpoint?: (version: number, doc: Node) => void,
 ) {
   const low = Math.min(selected, compare),
     high = Math.max(selected, compare);
@@ -125,6 +126,7 @@ export async function review(
         }
       }
       version = batch.start;
+      checkpoint?.(version, doc);
       if (version === high) later = doc;
     }
   }
@@ -136,5 +138,48 @@ export async function review(
     parts: highlighted(doc, later, maps, groups),
     contributors: [...contributors].reverse(),
     changed: !doc.eq(later),
+  };
+}
+
+// One replay belongs to one confirmed head. Share in-flight reads between
+// seeks and retain a bounded window of structurally shared ProseMirror nodes.
+export function replayHistory(head: Node, version: number, load: (through: number) => Promise<Page>) {
+  const pages = new Map<number, Promise<Page>>();
+  const batches = new Map<number, Page[number]>();
+  const checkpoints = new Map<number, Node>();
+  async function read(after: number, through: number) {
+    if (!batches.has(through)) {
+      let pending = pages.get(through);
+      if (!pending) {
+        pending = load(through);
+        pages.set(through, pending);
+      }
+      const page = await pending.finally(() => pages.delete(through));
+      for (const batch of page) batches.set(batch.version, batch);
+      if (batches.size > 512) {
+        for (const key of batches.keys()) {
+          if (batches.size <= 384) break;
+          batches.delete(key);
+        }
+      }
+    }
+    const result: Page = [];
+    while (through > after) {
+      const batch = batches.get(through);
+      if (!batch || batch.start >= through) break;
+      result.push(batch);
+      through = batch.start;
+    }
+    return result;
+  }
+  return async (selected: number, compare: number) => {
+    const high = Math.max(selected, compare);
+    let start = version;
+    for (const n of checkpoints.keys()) if (n >= high && n < start) start = n;
+    const result = await review(checkpoints.get(start) ?? head, start, selected, compare, read, (n, doc) => {
+      checkpoints.set(n, doc);
+      if (checkpoints.size > 96) checkpoints.delete(checkpoints.keys().next().value!);
+    });
+    return result;
   };
 }
