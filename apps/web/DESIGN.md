@@ -2,6 +2,8 @@
 
 The first line is the most important control. A person arriving at a blank page can type immediately. A returning writer can pick up a sentence. Everything else should help the writer get back to that line.
 
+Ink is the brand's one character: a deep indigo drop (#23265F) with two upright eyes, shaped like text cursors. Large versions carry dry-ink marks taken from Syahi, the wordmark's font. Below about 60 px Ink is solid. The shape, marks and eye sizes live in `src/components/ink.json`; the tab icon, `inkwrite.svg` and the Android icon repeat them by hand.
+
 Try the real editor at `/` and the isolated examples at `/design`. The playground uses the editor, selection tools, page settings, and drawing components from the product. Its edits and appearance changes live only in memory and reset on reload.
 
 ## What I learned from Skiper UI

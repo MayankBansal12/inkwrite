@@ -16,7 +16,7 @@
   pointer-events:none;
 }
 .mascot > svg { height:var(--size); width:auto; overflow:visible; }
-.mascot > svg > path { stroke:#fff6df; stroke-width:4.375px; vector-effect:none; stroke-linejoin:round; }
+.mascot > svg > path { stroke:#fff6df; stroke-width:7px; paint-order:stroke; vector-effect:none; stroke-linejoin:round; }
 @media (max-width:600px) {
   .note { font:17px/29px Lora,serif; }
   .mascot { left:20px; }
