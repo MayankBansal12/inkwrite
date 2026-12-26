@@ -44,7 +44,7 @@
 .mark > svg:not(:last-child) { position:absolute; inset:0; height:100%; opacity:0; pointer-events:none; }
 .rest { clip-path:polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 0 37.5%, 100% 37.5%, 100% 56.25%, 0 56.25%, 0 37.5%); }
 .slice { clip-path:inset(37.5% 0 43.75% 0); }
-.footer p { font:400 21px/28px "DM Sans",sans-serif; margin:16px 0 24px; letter-spacing:-.02em; color:#fff9e8; text-shadow:0 1px 4px #32163288; }
+.footer p { font:400 21px/28px "Syahi Solid",sans-serif; margin:16px 0 24px; text-wrap:balance; color:#fff9e8; text-shadow:0 1px 4px #32163288; }
 .footer a[href] {
   display:inline-flex;
   padding:5px 5px 5px 21px;
