@@ -1,7 +1,8 @@
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { ChoiceMenu } from "./ChoiceMenu";
-import { previewPage } from "../editor/historyPreview";
+import { HistoryFrame } from "../editor/HistoryFrame";
+import { previewBody } from "../editor/historyPreview";
 import { closeHistory } from "@tiptap/pm/history";
 import { getVersion, sendableSteps } from "prosemirror-collab";
 import { useConvex, useMutation, usePaginatedQuery, useQuery } from "convex/react";
@@ -9,9 +10,10 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { History, RotateCcw, X } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { RestoreStep, review, type Entry } from "./history";
+import { RestoreStep, replayHistory, review, type Entry } from "./history";
 import type { OpenDocument } from "./Share";
 import "./versions.css";
+import { Rewind } from "../editor/Rewind";
 
 const stamp = new Intl.DateTimeFormat(undefined, {
   month: "short",
@@ -48,7 +50,10 @@ export function Versions({
   const loadLegacy = useMutation(api.activity.version);
   const [selected, select] = useState<string>();
   const [compare, setCompare] = useState("");
-  const [plain, setPlain] = useState(false);
+  const [plain, setPlain] = useState(true);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [displayed, setDisplayed] = useState("");
+  const [dragging, setDragging] = useState(false);
   const [preview, setPreview] = useState<Preview>();
   const [confirmedKey, setConfirmedKey] = useState("");
   const [error, fail] = useState("");
@@ -76,15 +81,28 @@ export function Versions({
     label: stamp.format(v.time),
     legacy: v.id,
   }));
-  const choice: Version | undefined =
-    [...versions, ...earlier].find((v) => v.key === selected) ?? versions[0] ?? earlier[0];
+  const timeline: Version[] = status === "Exhausted" ? [...versions, ...earlier] : versions;
+  const choice: Version | undefined = timeline.find((v) => v.key === selected) ?? versions[0] ?? earlier[0];
   const latest = results[0]?.version;
   const other = versions.find((v) => v.key === compare && v.key !== choice?.key);
   const from = other?.version ?? choice?.entry?.start ?? choice?.version;
   const to = choice?.version;
   const revision = choice?.legacy;
-  const key = [choice?.key, from, to, latest, retry].join("/");
+  const key = [id, choice?.key, from, to, latest, retry].join("/");
   const ready = preview?.key === key ? preview : undefined;
+  const cache = useMemo(() => {
+    let session: ReturnType<typeof start> | undefined;
+    async function start() {
+      const snapshot = await client.query(api.writing.getSnapshot, { id });
+      if (!snapshot.content) throw Error();
+      const head = editor.schema.nodeFromJSON(JSON.parse(snapshot.content));
+      const replay = replayHistory(head, snapshot.version, (through) =>
+        client.query(api.activity.changes, { id, after: 0, through }),
+      );
+      return { at: snapshot.version, replay };
+    }
+    return { load: () => (session ??= start()), latest, retry };
+  }, [id, editor, client, latest, retry]);
   const matchesCurrent = useEditorState({
     editor,
     selector: ({ editor }) => !!ready && editor.state.doc.eq(ready.target),
@@ -92,9 +110,10 @@ export function Versions({
   const comparing = !revision && to !== from;
   const showChanges = comparing && !plain;
   const page = useMemo(
-    () => (ready && !showChanges ? previewPage(ready.target.toJSON(), theme, true) : undefined),
-    [ready, showChanges, theme],
+    () => (preview && !showChanges ? previewBody(preview.target.toJSON(), true) : undefined),
+    [preview, showChanges],
   );
+  const visible = !!ready && !dragging && (showChanges || displayed === ready.key);
   const people = new Map<string, Entry>();
   for (const group of ready?.contributors ?? []) {
     const entry = entries.get(group);
@@ -114,11 +133,8 @@ export function Versions({
     fail("");
     setConfirmedKey("");
     async function open(target: number, compareTo: number) {
-      const snapshot = await client.query(api.writing.getSnapshot, { id });
+      const { at, replay } = await cache.load();
       if (cancelled) return;
-      if (!snapshot.content) throw Error();
-      const at = snapshot.version;
-      const head = editor.schema.nodeFromJSON(JSON.parse(snapshot.content));
       if (revision) {
         const json = await loadLegacy({ revision });
         if (!json || cancelled) throw Error();
@@ -126,10 +142,7 @@ export function Versions({
         doc.check();
         setPreview({ at, key, target: doc, parts: [], contributors: [], changed: false });
       } else {
-        const result = await review(head, at, target, compareTo, (after, through) => {
-          if (cancelled) throw Error();
-          return client.query(api.activity.changes, { id, after, through });
-        });
+        const result = await replay(target, compareTo);
         if (!cancelled) setPreview({ at, key, ...result });
       }
     }
@@ -139,15 +152,16 @@ export function Versions({
     return () => {
       cancelled = true;
     };
-  }, [key, id, to, from, revision, client, editor, loadLegacy]);
+  }, [key, to, from, revision, cache, editor, loadLegacy]);
   useEffect(() => {
-    if (!ready || !scroll.current) return;
+    if (!ready || !scroll.current || dragging) return;
     const first = scroll.current.querySelector<HTMLElement>("ins, del");
-    scroll.current.scrollTop = first ? Math.max(0, first.offsetTop - 80) : 0;
-  }, [ready, plain]);
+    if (first) first.scrollIntoView({ block: "nearest" });
+  }, [ready, plain, dragging]);
   function restore() {
     if (
       !ready ||
+      !visible ||
       editor.isDestroyed ||
       getVersion(editor.state) !== ready.at ||
       sendableSteps(editor.state)
@@ -172,6 +186,17 @@ export function Versions({
       if (!editor.isDestroyed) editor.view.focus();
     });
   }
+  function choose(v: Version) {
+    select(v.key);
+    setCompare("");
+    if (v.key !== choice?.key) setDisplayed("");
+    setConfirmedKey("");
+  }
+  useEffect(() => {
+    dialog.current
+      ?.querySelector("nav [aria-pressed=true]")
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [choice?.key]);
   function row(v: Version) {
     const e = v.entry;
     return (
@@ -180,12 +205,7 @@ export function Versions({
         className="cloud-version"
         aria-pressed={choice?.key === v.key}
         style={tint(e)}
-        onClick={() => {
-          select(v.key);
-          setCompare("");
-          setPlain(false);
-          setConfirmedKey("");
-        }}
+        onClick={() => choose(v)}
       >
         <strong>{v.label}</strong>
         {e && (
@@ -208,6 +228,18 @@ export function Versions({
           <X size={19} />
         </button>
       </header>
+      <Rewind
+        moments={timeline.map((v) => ({
+          label: v.entry?.time ?? v.label,
+          author: v.entry?.name,
+          steps: v.entry && v.version - v.entry.start,
+        }))}
+        index={timeline.findIndex((v) => v.key === choice?.key)}
+        choose={(i) => choose(timeline[i])}
+        onDrag={setDragging}
+        partial={status !== "Exhausted"}
+        loadEarlier={status === "CanLoadMore" ? () => loadMore(32) : undefined}
+      />
       {choice ? (
         <div className="versions-layout">
           <nav aria-label="Saved versions">
@@ -229,52 +261,60 @@ export function Versions({
             )}
           </nav>
           <section className="versions-review" aria-label="Version preview">
-            <div className="versions-tools">
-              <strong>{choice.label}</strong>
-              {choice.entry && (
-                <label>
-                  Compare with
-                  <ChoiceMenu
-                    label="Compare with"
-                    value={other?.key ?? ""}
-                    container={dialog}
-                    choose={(key) => {
-                      setCompare(key);
-                      setPlain(false);
+            <div className="versions-controls">
+              <div className="versions-tools">
+                <strong>{timeline.length > 1 && choice.entry ? choice.entry.name : choice.label}</strong>
+                {choice.entry && (
+                  <label>
+                    Compare with
+                    <ChoiceMenu
+                      label="Compare with"
+                      value={other?.key ?? ""}
+                      container={dialog}
+                      choose={(key) => {
+                        setCompare(key);
+                        setPlain(false);
+                      }}
+                      items={[
+                        { key: "", label: "Previous version" },
+                        ...versions
+                          .filter((v) => v.key !== choice.key && v.version !== choice.entry?.start)
+                          .map((v) => ({
+                            key: v.key,
+                            label:
+                              v.version === latest
+                                ? "Current version"
+                                : v.label + (v.entry ? " · " + v.entry.name : ""),
+                          })),
+                      ]}
+                    />
+                  </label>
+                )}
+              </div>
+              {comparing && (
+                <div className="versions-legend">
+                  <button
+                    onClick={() => {
+                      setDisplayed("");
+                      setPlain(!plain);
                     }}
-                    items={[
-                      { key: "", label: "Previous version" },
-                      ...versions
-                        .filter((v) => v.key !== choice.key && v.version !== choice.entry?.start)
-                        .map((v) => ({
-                          key: v.key,
-                          label:
-                            v.version === latest
-                              ? "Current version"
-                              : v.label + (v.entry ? " · " + v.entry.name : ""),
-                        })),
-                    ]}
-                  />
-                </label>
+                  >
+                    {plain ? "Show changes" : "View selected version"}
+                  </button>
+                  {showChanges &&
+                    [...people.values()].map((e) => (
+                      <span key={e.writer} style={tint(e)}>
+                        <i />
+                        {e.name}
+                      </span>
+                    ))}
+                </div>
               )}
             </div>
-            {comparing && (
-              <div className="versions-legend">
-                <button onClick={() => setPlain(!plain)}>
-                  {plain ? "Show changes" : "View selected version"}
-                </button>
-                {showChanges &&
-                  [...people.values()].map((e) => (
-                    <span key={e.writer} style={tint(e)}>
-                      <i />
-                      {e.name}
-                    </span>
-                  ))}
-              </div>
-            )}
             <div
               className={page && !error ? "versions-page" : "versions-paper"}
               ref={scroll}
+              aria-busy={!ready && !error}
               aria-live="polite"
             >
               {error ? (
@@ -284,9 +324,9 @@ export function Versions({
                     Refresh
                   </button>
                 </div>
-              ) : !ready ? (
+              ) : !ready && !page ? (
                 <p>Loading version…</p>
-              ) : showChanges ? (
+              ) : showChanges && ready ? (
                 <>
                   {!ready.parts.some((p) => p.kind) && (
                     <p>
@@ -309,16 +349,15 @@ export function Versions({
                   })}
                 </>
               ) : (
-                <iframe
-                  title="Read-only preview"
-                  sandbox="allow-same-origin"
-                  srcDoc={page}
-                  onLoad={(event) => {
-                    const doc = event.currentTarget.contentDocument;
-                    doc?.querySelectorAll("a").forEach((a) => a.removeAttribute("href"));
-                    doc?.addEventListener("keydown", (e) => {
-                      if (e.key === "Escape") close();
-                    });
+                <HistoryFrame
+                  frame={frame}
+                  theme={theme}
+                  cloud
+                  html={page!}
+                  dragging={dragging}
+                  close={close}
+                  displayed={() => {
+                    if (preview && displayed !== preview.key) setDisplayed(preview.key);
                   }}
                 />
               )}
@@ -337,7 +376,9 @@ export function Versions({
               ) : (
                 <>
                   <span>
-                    {showChanges ? (
+                    {!ready && !error ? (
+                      "Loading version…"
+                    ) : showChanges ? (
                       <>
                         <u>Added</u> · <s>Removed</s> · Oldest to newest
                       </>
@@ -347,13 +388,16 @@ export function Versions({
                       "Selected version"
                     )}
                   </span>
-                  {ready &&
-                    !error &&
-                    ready.at > choice.version &&
+                  {!error &&
+                    (ready ? ready.at > choice.version : choice.version < (latest ?? 0)) &&
                     (matchesCurrent ? (
                       <span role="status">Matches the current document</span>
                     ) : (
-                      <button className="cloud-primary" onClick={() => setConfirmedKey(key)}>
+                      <button
+                        className="cloud-primary"
+                        disabled={!visible}
+                        onClick={() => setConfirmedKey(key)}
+                      >
                         <RotateCcw size={15} />
                         Restore this version
                       </button>
