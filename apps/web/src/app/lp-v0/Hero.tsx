@@ -122,7 +122,7 @@ export function Hero() {
       <p>an editor that makes you want to write</p>
       <p className={styles.detail}>words, maths, drawings and little models that run, on one page.</p>
       <div className={styles.actions}>
-        <a className={styles.start} href="/playground">
+        <a className={styles.start} href={process.env.NEXT_PUBLIC_CLOUD_ENABLED === "true" ? "/docs" : "/playground"}>
           start writing <span><Arrow /></span>
         </a>
         <div className={styles.free}><Demo/></div>

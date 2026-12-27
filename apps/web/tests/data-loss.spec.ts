@@ -328,3 +328,74 @@ test("readable text still opens beside an incomplete list", async ({ page: p }) 
   await p.reload();
   await expect(prose(p)).toContainText("Keep this");
 });
+
+test("a pre-cut version survives an interrupted history write and replays only once", async ({page:p})=>{
+  await p.goto("/playground?start=blank");
+  await expect(prose(p)).toBeFocused();
+  await p.evaluate(()=>{
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function(value,key){
+      const request = put.call(this,value,key);
+      if(key==="historyIndex"){
+        IDBObjectStore.prototype.put=put;
+        request.addEventListener("success",()=>this.transaction.abort());
+      }
+      return request;
+    };
+  });
+  const cut="Keep a copy of this paragraph.";
+  await p.keyboard.insertText("First line.");
+  await p.keyboard.press("Enter");
+  await p.keyboard.insertText(cut);
+  await p.keyboard.press("Shift+Home");
+  await p.keyboard.press("Backspace");
+  const key=await p.waitForFunction(()=>Object.keys(sessionStorage).find(k=>k.startsWith("wavmo.version."))!);
+  const backup=await p.evaluate(k=>[k,sessionStorage.getItem(k)!],key);
+  await p.reload();
+  await expect(prose(p)).toContainText("First line.");
+  await expect(prose(p)).not.toContainText(cut);
+  // Simulate a committed IndexedDB write followed by a missed cleanup.
+  await p.evaluate(([k,v])=>sessionStorage.setItem(k,v),backup);
+  await p.reload();
+  await expect(prose(p)).toContainText("First line.");
+  expect(await p.evaluate(k=>sessionStorage.getItem(k),backup[0])).toBeNull();
+  expect(await p.evaluate(()=>new Promise<number>((resolve,reject)=>{
+    const db=indexedDB.open("wavmo-editor");
+    db.onsuccess=()=>{
+      const req=db.result.transaction("kv").objectStore("kv").get("historyIndex");
+      req.onsuccess=()=>resolve(req.result.length);
+      req.onerror=()=>reject(req.error);
+      db.result.close();
+    };
+  }))).toBe(1);
+  await button(p,"Inkwrite").click();
+  await p.getByRole("menuitem",{name:"Version history"}).click();
+  await p.getByRole("button",{name:/Writing version/}).click();
+  await button(p,"Restore this version").click();
+  await expect(prose(p)).toContainText(cut);
+});
+
+test("opening cloud documents keeps unsaved local edits on write failure", async ({ page: p }) => {
+  await p.goto("/playground?start=blank");
+  await expect(prose(p)).toBeFocused();
+  await button(p, "Inkwrite").click();
+  const cloud = p.getByRole("menuitem", { name: "Cloud documents" });
+  await expect(p.getByRole("menuitem", { name: "New document" })).toBeVisible();
+  test.skip(!(await cloud.count()), "Cloud authentication is disabled");
+  await p.keyboard.press("Escape");
+  await prose(p).click();
+  await p.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function(value, key) {
+      const request = put.call(this, value, key);
+      if (key === "revision") request.onsuccess = () => this.transaction.abort();
+      return request;
+    };
+  });
+  await p.keyboard.insertText("Keep me here");
+  await button(p, "Inkwrite").click();
+  await cloud.click();
+  await expect(p.locator(".save-error")).toContainText("Please try again");
+  await expect(p).toHaveURL(/playground/);
+  await expect(prose(p)).toHaveText("Keep me here");
+});

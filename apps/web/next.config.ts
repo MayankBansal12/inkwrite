@@ -2,8 +2,17 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
 	typedRoutes: true,
+	env: {
+		NEXT_PUBLIC_CLOUD_ENABLED: String(Boolean(
+			process.env.NEXT_PUBLIC_CONVEX_URL && process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI &&
+			process.env.WORKOS_CLIENT_ID && process.env.WORKOS_API_KEY && process.env.WORKOS_COOKIE_PASSWORD
+		)),
+	},
 	devIndicators: false,
-	allowedDevOrigins: process.env.DEV_ORIGIN_HOST ? [process.env.DEV_ORIGIN_HOST] : [],
+	allowedDevOrigins: ["127.0.0.1", ...(process.env.DEV_ORIGIN_HOST ? [process.env.DEV_ORIGIN_HOST] : [])],
+	experimental: process.env.DEV_ORIGIN_HOST ? {
+		serverActions: { allowedOrigins: [process.env.DEV_ORIGIN_HOST] },
+	} : {},
 	turbopack: {
 		rules: {
 			"**/@excalidraw/excalidraw/dist/*/chunk-*.js": {
