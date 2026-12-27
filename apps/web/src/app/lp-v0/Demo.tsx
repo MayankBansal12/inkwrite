@@ -1,80 +1,168 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Pause, Play, X } from "lucide-react";
+import { Maximize, Minimize, Pause, Play } from "lucide-react";
+import { chapters } from "./cues";
 import { films, startFilm } from "./film";
 import styles from "./demo.module.css";
 
-const cues: [number,string][] = [
-  [0,"Start with a note."],
-  [7.167,"Type /drawing to sketch right on the page."],
-  [18.1,"Type /html and paste in a working model."],
-  [22.267,"Move the lamp. Watch the light on the page."],
-  [27.167,"Type $$ to write the equation."],
-  [34.033,"Write down what changed."],
-  [38.833,"Select the passage and ask for a shorter version."],
-  [46.233,"The suggestion stays on the side.  ·  Example reply"],
-  [49.433,"Take one sentence. Keep the ending yours."],
-];
+const phone = "(max-width: 650px)";
+const clock = (time: number) => Math.floor(time / 60) + ":" + String(Math.floor(time % 60)).padStart(2, "0");
 
 export function Demo() {
-  const modal=useRef<HTMLDialogElement>(null);
-  const video=useRef<HTMLVideoElement>(null);
-  const [playing,setPlaying]=useState(false);
-  const [duration,setDuration]=useState(59);
-  const [elapsed,setElapsed]=useState(0);
-  // Asked to play but no frame moving yet: show the buffering ring.
-  const [waiting,setWaiting]=useState(false);
-  const link=useRef<HTMLAnchorElement>(null);
-  // Until now the page's early handler (pen.ts) opened the film. From here
-  // on this does, and picks up wherever that left it.
-  useEffect(()=>{
-    link.current!.dataset.live="true";
-    const player=video.current!;
-    if(player.readyState>=1)setDuration(player.duration);
-    if(!player.paused){setPlaying(true);setWaiting(player.readyState<3);}
-  },[]);
-  function toggle() {
-    const player=video.current!;
-    if(player.paused)player.play().catch(()=>{});
-    else player.pause();
+  const control = useRef<HTMLButtonElement>(null);
+  const frame = useRef<HTMLElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const [ready, setReady] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [started, setStarted] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const intent = useRef<"auto" | "play" | "pause">("auto");
+
+  function play() {
+    const player = video.current!;
+    if (player.error) player.load();
+    setFailed(false);
+    startFilm(player, films, matchMedia(phone).matches).catch(error => {
+      if (error.name === "AbortError") return;
+      intent.current = "pause";
+      setPlaying(false);
+    });
   }
 
-  return <>
-    <a ref={link} className={styles.link} href={films.wide} aria-haspopup="dialog" onClick={event=>{
-      event.preventDefault();
-      const player=video.current!;
-      const phone=matchMedia("(max-width: 650px)").matches;
-      modal.current!.dataset.phone=String(phone);
-      modal.current!.showModal();
-      setWaiting(player.readyState<3);
-      startFilm(player,films,phone).catch(()=>setWaiting(false));
-    }}>▸ watch the 1-minute demo</a>
-    <dialog ref={modal} aria-label="Watch Inkwrite in action" className={styles.modal}
-      onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}
-      onClose={()=>video.current?.pause()}>
-      <button className={styles.close} type="button" aria-label="Close demo" onClick={()=>modal.current!.close()}><X size={19}/></button>
-      <div className={styles.bar}>
-        <button type="button" aria-label={playing?"Pause":"Play"} onClick={toggle}>
-          {playing?<Pause size={18}/>:<Play size={18}/>}
-        </button>
-        <span>{cues.findLast(([at])=>elapsed>=at)?.[1]}</span>
-        <input aria-label="Seek" type="range" min="0" max={duration} value={elapsed} step=".01"
-          style={{"--progress":elapsed/duration*100+"%"} as CSSProperties}
-          onChange={event=>{
-            const value=event.currentTarget.valueAsNumber;
-            video.current!.currentTime=value;
-            setElapsed(value);
-          }}/>
-      </div>
-      <div className={styles.film} data-waiting={waiting||undefined}>
-        <video ref={video} muted playsInline preload="metadata" onClick={toggle}
-          onPlaying={()=>{setPlaying(true);setWaiting(false);}}
-          onWaiting={()=>setWaiting(true)} onStalled={event=>{if(!event.currentTarget.paused)setWaiting(true);}}
-          onPause={()=>{setPlaying(false);setWaiting(false);}} onLoadedMetadata={event=>setDuration(event.currentTarget.duration)}
-          onTimeUpdate={event=>setElapsed(event.currentTarget.currentTime)}
-          aria-label="Writing in Inkwrite, with captions"/>
-      </div>
-    </dialog>
-  </>;
+  useEffect(() => {
+    const player = video.current!;
+    const size = matchMedia(phone);
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+    const connection = (navigator as Navigator & { connection?: EventTarget & { saveData?: boolean } }).connection;
+    // pen.ts may have already started this very element.
+    player.dataset.live = "true";
+    if (document.activeElement === player) control.current?.focus({ preventScroll: true });
+    player.controls = false;
+    if (player.hasAttribute("src")) {
+      intent.current = player.paused ? "pause" : "play";
+      setPlaying(!player.paused);
+      setStarted(player.readyState >= 2);
+      setElapsed(player.currentTime);
+      if (Number.isFinite(player.duration)) setDuration(player.duration);
+    }
+    setReady(true);
+
+    let visible = false;
+    const sync = () => {
+      const automatic = intent.current === "auto" && document.readyState === "complete"
+        && !reduce.matches && !connection?.saveData;
+      if (visible && !document.hidden && (automatic || intent.current === "play")) {
+        if (player.paused) play();
+      } else player.pause();
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      sync();
+    });
+    observer.observe(player);
+    const resize = () => {
+      if (!player.paused) play();
+    };
+    const fullscreen = () => setExpanded(document.fullscreenElement === frame.current);
+    window.addEventListener("load", sync);
+    document.addEventListener("visibilitychange", sync);
+    document.addEventListener("fullscreenchange", fullscreen);
+    reduce.addEventListener("change", sync);
+    connection?.addEventListener?.("change", sync);
+    size.addEventListener("change", resize);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("load", sync);
+      document.removeEventListener("visibilitychange", sync);
+      document.removeEventListener("fullscreenchange", fullscreen);
+      reduce.removeEventListener("change", sync);
+      connection?.removeEventListener?.("change", sync);
+      size.removeEventListener("change", resize);
+    };
+  }, []);
+
+  function toggle() {
+    const player = video.current!;
+    if (player.paused) {
+      intent.current = "play";
+      play();
+    } else {
+      intent.current = "pause";
+      player.pause();
+    }
+  }
+  function seek(at: number, resume = false) {
+    const player = video.current!;
+    if (player.paused && (resume || !player.hasAttribute("src"))) {
+      intent.current = "play";
+      play();
+    }
+    player.currentTime = at;
+    setElapsed(at);
+  }
+  function enlarge() {
+    if (expanded) void document.exitFullscreen();
+    else if (document.fullscreenEnabled) void frame.current!.requestFullscreen().catch(() => {});
+    else {
+      const player = video.current! as HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+      if (!player.hasAttribute("src")) toggle();
+      player.webkitEnterFullscreen?.();
+    }
+  }
+
+  // Until the first play there is no media request, so use an estimated range.
+  const length = duration || 60;
+  const current = chapters.findLast(c => c.at <= elapsed) ?? chapters[0];
+  const label = playing ? "Pause demo" : "Play demo";
+  return <figure ref={frame} className={styles.sheet} aria-label="Inkwrite demo" data-ready={ready}>
+    <figcaption className={styles.bar}>
+      <button type="button" ref={control} className={styles.toggle} aria-label={label} onClick={toggle}>
+        {playing ? <Pause size={16} fill="currentColor"/> : <Play size={16} fill="currentColor"/>}
+      </button>
+      <span>{started ? current.caption : "Inkwrite in a minute"}</span>
+      <time>{duration > 0 && `${clock(elapsed)} / ${clock(duration)}`}</time>
+      <button type="button" aria-label={expanded ? "Exit fullscreen" : "Full screen"} onClick={enlarge}>
+        {expanded ? <Minimize size={18}/> : <Maximize size={18}/>}
+      </button>
+      <input type="range" aria-label="Seek demo" min={0} max={length} step={0.1} value={elapsed}
+        aria-valuetext={clock(elapsed) + " of " + clock(length)}
+        style={{ "--progress": elapsed / length * 100 + "%" } as CSSProperties}
+        onChange={event => seek(event.currentTarget.valueAsNumber)}/>
+    </figcaption>
+    <div className={styles.screen}>
+      <picture>
+        <source media={phone} srcSet={films.posterPhone}/>
+        <img src={films.poster} alt="" fetchPriority="low" decoding="async"/>
+      </picture>
+      <video ref={video} aria-label="Writing in Inkwrite" muted playsInline loop preload="none"
+        suppressHydrationWarning data-started={started} onClick={toggle}
+        onPlaying={() => {
+          if (frame.current?.querySelector("a:focus")) control.current?.focus({ preventScroll: true });
+          setPlaying(true);
+          setStarted(true);
+        }}
+        onPause={() => setPlaying(false)} onPlay={() => setPlaying(true)}
+        onTimeUpdate={event => setElapsed(event.currentTarget.currentTime)}
+        onDurationChange={event => {
+          if (Number.isFinite(event.currentTarget.duration)) setDuration(event.currentTarget.duration);
+        }}
+        onError={() => { setFailed(true); setPlaying(false); setStarted(false); }}/>
+      {(!started || failed) && (["wide", "phone"] as const).map(size =>
+        <a key={size} href={films[size]} data-film={size} onClick={event => {
+          if (failed || event.ctrlKey || event.metaKey || event.shiftKey || event.button) return;
+          event.preventDefault();
+          toggle();
+        }}>
+          <span>{playing ? <Pause size={17}/> : <Play fill="currentColor" size={17}/>}{failed ? "open video" : playing ? "loading…" : "play demo"}</span>
+        </a>)}
+    </div>
+    <div role="group" aria-label="Jump to a chapter" className={styles.chapters}>
+      {chapters.map(c => <button key={c.label} type="button" disabled={!ready} aria-current={current === c ? "true" : undefined}
+        onClick={() => seek(c.at, true)}>{c.label}</button>)}
+    </div>
+  </figure>;
 }

@@ -23,14 +23,6 @@ export function ambientAllowed() {
   return composited;
 }
 
-/**
- * Allow the wordmark fade to finish before clearing the first-visit state.
- */
-export function dissolveDone() {
-  const paint = performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? performance.now();
-  return new Promise<void>(resolve => setTimeout(resolve, Math.max(0, paint + 750 - performance.now())));
-}
-
 const cache = new Map<string, Promise<void>>();
 /** Resolve once every image is fetched and decoded, so a layer never pops in half-drawn. */
 export function decodeAll(urls: string[]) {
