@@ -1,14 +1,9 @@
 .hero {
   --sheet:min(100vw - 64px,clamp(748px,86svh,960px));
-  /* The painting keeps its own proportions, so on a small tablet it is wider
-     than the page. From 961px it is shifted (below) to keep the pencil in view. */
-  --h:78svh;
-  --w:max(100vw,var(--h)*1.76);
   box-sizing:border-box;
   --foot:clamp(64px,6vw,112px);
   padding:0 0 var(--foot);
-  /* The name, the film and the space below. Reserved, so the painting never
-     moves when a slow connection delivers the film after the first frame. */
+  /* Reserve room for the film before it arrives. */
   min-height:calc(55svh + (var(--sheet) - 20px)*.625 + 117px + var(--foot));
   position: relative;
   isolation: isolate;
@@ -17,19 +12,35 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  /* The painting's own vertical tones: a gradient paints in the very first
-     frame, before the preview or the painting has decoded. */
-  background: linear-gradient(#9dbaee 6.25%, #aec5f0 18.75%, #c2cfed 31.25%, #d7d6e4 43.75%, #eed8c3 56.25%, #e8d4bc 68.75%, #e2dad2 81.25%, #eee4d2 93.75%);
+  background:linear-gradient(#fbf1da, #f3e0bd);
 }
-.hero > picture { position:absolute; right:0; width:var(--w); z-index:-1; }
-.hero > picture img { position:absolute; inset:0; width:100%; height:100%; }
-.sky { top:0; height:var(--h); }
-/* Only the painting's last stretch, from bare paper to the next band's tone. */
-.paper { top:calc(var(--h) - 190px); bottom:0; overflow:hidden; mask-image:linear-gradient(transparent,black 150px); }
-.hero > .paper img { top:auto; height:420%; }
-.sky { background: var(--landscape) center / 100% 100%; }
+.intro::before, .intro::after {
+  content:""; position:absolute; pointer-events:none; z-index:-1;
+}
+.intro::before {
+  inset:0 0 auto; height:155%;
+  background:url("/textures/press.webp") center / 100% 100% no-repeat;
+  mask-image:linear-gradient(black 78%,transparent);
+}
+.intro::after {
+  top:69%;left:88%;width:min(20vw,344px);aspect-ratio:1;
+  transform:translate(-50%,-50%);border-radius:50%;
+  background:linear-gradient(157deg,#ff9c17,#ff481a 74%);mix-blend-mode:multiply;
+}
+[data-look=dusk] .hero {background:#100e20}
+[data-look=dusk] .intro {color:#fff4da}
+[data-look=dusk] .hero .detail {color:#fff0da}
+[data-look=dusk] .hero h1 .wet {fill:#ffb055}
+[data-look=dusk] .intro::before {
+  height:115%;background-image:url("/textures/dusk.webp");
+  mask-image:linear-gradient(black 89%,transparent);
+}
+[data-look=dusk] .intro::after {display:none}
+[data-look=dusk] .cast {filter:drop-shadow(0 0 2px #ffdda8) drop-shadow(0 4px 6px #30172d66)}
+.hero .intro .start {color:#23265f;background:#fffcf4;--ink:#23265f;--paper:#fff4da}
 /* The name keeps the first screen; the film starts a little below its middle. */
 .intro {
+  position:relative; width:100%;
   box-sizing:border-box;
   min-height:55svh;
   padding:48px 0 54px;
@@ -86,26 +97,18 @@
   border-radius: 50%;
 }
 .start svg { width: 23px; }
-.plane { position: absolute; width: 6.2%; left: 84.2%; top: 9.1%; }
-/* Round 9: the painting's moving layers sit on the still image. */
-.painting { position:absolute; top:0; right:0; width:var(--w); height:var(--h); z-index:-1; overflow:hidden; isolation:isolate; pointer-events:none; }
-.painting i { position:absolute; display:block; inset:0; background:center / 100% 100% no-repeat; }
-.painting > div { position:absolute; inset:0; }
-.painting > div:not([data-ready]) { visibility:hidden; }
-.painting .phone { display:none; }
-.painting .panes { mix-blend-mode:plus-lighter; }
-@keyframes clouds {
-  0%, 100% { transform:none; }
-  25% { transform:translateX(8px); }
-  75% { transform:translateX(-8px); }
+.plane {
+ position:absolute;z-index:2;left:84.2%;top:min(11svh,112px);
+ display:grid;place-items:center;width:clamp(48px,6.2%,105px);min-height:44px;
+ padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation;
+ -webkit-tap-highlight-color:transparent;
 }
-@keyframes window-light {
-  0%, 100% { transform:none; }
-  50% { transform:translate(5px, 3px); }
-}
-@keyframes lift {
-  0%, 34%, 100% { transform:none; }
-  14% { transform:rotate(-1deg); }
+.plane span {display:block;width:100%;--drift:10px}
+.plane svg {display:block;width:100%;filter:drop-shadow(0 4px 5px #42213445)}
+[data-look=dusk] .plane:focus-visible {outline-color:#fff4da}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .plane svg {transition:translate 240ms var(--ease-out),rotate 240ms var(--ease-out)}
+ .plane:hover svg {translate:4px -3px;rotate:-6deg}
 }
 @keyframes drift {
   0%, 100% { transform: translate(0,0) rotate(0); }
@@ -122,10 +125,7 @@
   :global(#top[data-name=go]) .wet { animation:dry 1600ms 700ms cubic-bezier(.4,0,.4,1) backwards; }
   :global(#top[data-name=go]) .cast { transform-origin:center bottom; animation:arrive 560ms 1200ms cubic-bezier(.27,.15,.38,1) backwards; }
   .cast svg [data-eyes] { transition:transform 260ms var(--ease-out); }
-  .plane { animation: drift 14s ease-in-out infinite; }
-  .painting[data-awake] .clouds { animation: clouds 40s ease-in-out infinite; }
-  .painting[data-awake] .panes { animation: window-light 20s ease-in-out infinite; }
-  .painting[data-awake] .curl { animation: lift 8s ease-in-out infinite; }
+  .plane span { animation: drift 14s ease-in-out infinite; }
   /* Press scales, release springs back; the arrow's circle nudges its way. */
   .start { transition: transform 600ms var(--spring); }
   .start:active { transform: scale(.97); transition: transform 100ms var(--ease-out); }
@@ -137,25 +137,30 @@
 }
 /* The stand-in face is wider; one line each, so nothing below moves when Syahi arrives. */
 @media (min-width: 651px) { .hero p { white-space:nowrap; } }
-/* Wide enough that the pencil lands between the film and the left edge. */
-@media (min-width: 961px) {
-  .hero { --w:calc(95vw + var(--sheet)*.315); --h:calc(var(--w)*.57); }
+@media (min-width:651px) and (max-width:1150px) {
+  [data-look=dusk] .intro::before {background-size:clamp(108%,1160px,150%) 100%}
+  .intro::after {left:97%;top:73%;width:17vw}
+  .hero .detail {max-width:min(64vw,480px);white-space:normal}
 }
 @media (max-width: 650px) {
-  .hero { --sheet:min(100vw - 28px,438px); --w:100vw; --h:164vw; --foot:48px; min-height:calc(53svh + (var(--sheet) - 14px)*1.25 + 164px + var(--foot)); }
+  .hero { --sheet:min(100vw - 28px,438px); --foot:48px; min-height:calc(53svh + (var(--sheet) - 14px)*1.25 + 164px + var(--foot)); }
   .intro { min-height:53svh; padding:32px 0 44px; }
   .cast { height:66px; bottom:calc(100% - 7px); right:calc(50% - var(--sheet)/2 + 20px); }
-  .paper { top:calc(var(--h) - 130px); mask-image:linear-gradient(transparent,black 110px); }
-  .hero > .paper img { height:335%; }
-  .sky { background-image:var(--portrait); }
-  .hero { background: linear-gradient(#a2bdef 6.25%, #b3c8f2 18.75%, #c7d1f0 31.25%, #e8d2c7 43.75%, #f1dcbc 56.25%, #e1d6c4 68.75%, #eae0d0 81.25%, #ece1cd 93.75%); }
   .hero h1 { width:min(72vw,310px); }
   .hero p { font-size:23px; margin-top:14px; max-width:286px; }
   .hero .detail { font-size:16px; line-height:22px; max-width:310px; }
   .start { margin-top:18px; font-size:17px; padding:5px 5px 5px 17px; gap:15px; }
   .start span { width:34px; height:34px; }
   .start svg { width:19px; }
-  .plane { --drift:-8px; left:auto; right:2%; top:114px; width:min(10%,46px); }
-  .painting .wide { display:none; }
-  .painting .phone { display:block; }
+  .plane { left:auto; right:2%; top:8px; width:44px; }
+  .plane span {width:88%; --drift:-4px}
+  .intro::before {background-image:url("/textures/press-phone.webp");height:142%}
+  .intro::after {left:7%;top:84%;width:min(30vw,130px)}
+  [data-look=dusk] .intro::before {background-image:url("/textures/dusk-phone.webp")}
+
 }
+@media(max-width:360px) {
+  .intro {padding-top:52px}
+  .intro::after {left:4%;top:85%}
+}
+[data-look=dusk] .intro .detail {text-shadow:0 1px 5px #250f2f}

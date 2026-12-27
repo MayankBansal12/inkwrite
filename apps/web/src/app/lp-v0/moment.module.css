@@ -73,3 +73,23 @@
   .moment[id="your-turn"] { background-image:url("data:image/webp;base64,UklGRoYAAABXRUJQVlA4IHoAAAAwBACdASoMACAAPm0skkWkIqGYBABABsSgCdMoAKRrdCyXDZ0wv9KRFAAA/v9wNgotodXFG/M3faeW4IrRqfiJHkfD/S1v7/o/ysS4rbIzI4D5zOi9blLv2+dY1C+Cdbaljf8Wc7LHWxCtFeGizabWRGymT73ajCAAAA=="); }
   .moment[id="your-turn"][data-near]::before, :global(#top:not([data-painting])) .moment[id="your-turn"]::before { background-image:url("./day-turn-phone.webp"); }
 }
+
+/* Tint the painted backgrounds only. The interactive paper stays light. */
+[data-look=dusk] .moment {
+  color:#fff4da;
+  --shade:linear-gradient(#17143077,#1a163580);
+}
+[data-look=dusk] .moment::after {
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:var(--shade);
+}
+[data-look=dusk] .moment[id=lamp] {
+  --shade:radial-gradient(ellipse at 85% 78%,#833a2638,transparent 58%),
+    linear-gradient(#100e20,#151331ea 28%,#211633de);
+}
+[data-look=dusk] .moment[id=together] {
+  --shade:linear-gradient(#211633de,#24162fd9 45%,#17143077);
+}
+[data-look=dusk] .moment[id=your-turn] {
+  --shade:linear-gradient(#1a163580,transparent 55%,#100e20);
+}
