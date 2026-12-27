@@ -235,3 +235,5 @@
     margin: 12px 0;
   }
 }
+
+.welcome[data-phone] { display:block; background:#fffdf8; min-height:100dvh; }

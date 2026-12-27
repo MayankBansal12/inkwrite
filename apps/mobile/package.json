@@ -1,0 +1,17 @@
+{
+  "name": "inkwrite-mobile",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bundle": "vite build",
+    "android": "vite build && bash android/build.sh",
+    "test": "vite build && node --test smoke.test.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vite": "8.4.6"
+  }
+}

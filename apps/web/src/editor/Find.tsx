@@ -96,14 +96,14 @@ function revealFormula(mark:Element | null | undefined, query:string) {
 // A library result should place the writer at the passage without
 // selecting text that could be overwritten on the next keystroke.
 const recentQuery = new WeakMap<Editor,string>();
-export function revealMatch(editor:Editor,query:string) {
+export function revealMatch(editor:Editor,query:string,focus=true) {
   const {doc,tr}=editor.state;
   const hit=matches(doc,query,false,false)[0];
-  if(!hit) {editor.view.focus();return;}
+  if(!hit) {if(focus) editor.view.focus();return;}
   recentQuery.set(editor,query);
   tr.setSelection(TextSelection.near(doc.resolve(hit.to)));
   editor.view.dispatch(tr.setMeta(key,DecorationSet.create(doc,[highlight(hit,true)])));
-  editor.view.focus();
+  if(focus) editor.view.focus();
   const pane=editor.view.dom.closest(".write-pane");
   const mark=pane?.querySelector(".find-hit.current");
   const center=()=>{

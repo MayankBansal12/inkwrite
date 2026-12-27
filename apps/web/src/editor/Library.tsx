@@ -1,7 +1,8 @@
+import { dismissSheet } from "./phoneMotion";
 import { Menu } from "@base-ui/react/menu";
 import type { JSONContent } from "@tiptap/react";
-import { Archive, ArchiveRestore, ArrowLeft, ArrowUpRight, Check, ChevronDown, Copy, Ellipsis, FileText, Folder, FolderInput, Scan, LayoutGrid, List, PanelLeft, Pencil, Plus, Search, Star, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Archive, ArchiveRestore, BookOpen, ArrowLeft, ArrowUpRight, Check, ChevronDown, Copy, Ellipsis, FileText, Folder, FolderInput, Scan, LayoutGrid, List, PanelLeft, Pencil, Plus, Search, Star, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { blockText, editFile, files, readDocument, summarize, type FileInfo, type FilePatch } from "./store";
 import { renderMath, svgDataUrl } from "./render";
 import { MathText } from "./MathText";
@@ -40,7 +41,7 @@ export function NameDialog({title,value,close,save,folders}: {
     catch { busy.current=false; fail("Couldn’t save. Try again."); }
   };
   return <dialog className="replace-dialog name-dialog" ref={ref} aria-label={title}
-    onCancel={close} onClick={e=>{if(e.target===e.currentTarget) void submit(text);}}>
+    onCancel={close} onClick={e=>{if(e.target===e.currentTarget) close();}}>
     <form onSubmit={e=>{e.preventDefault(); void submit(text);}}>
       <h2>{title}</h2>
       <input aria-label={folders ? "Folder name" : "Document name"} value={text} maxLength={96}
@@ -48,14 +49,20 @@ export function NameDialog({title,value,close,save,folders}: {
       {folders && <div className="folder-options">{["",...folders].map(folder=>
         <button type="button" key={folder} aria-pressed={text===folder} onClick={()=>void submit(folder)}><Folder size={14}/>{folder || "No folder"}</button>)}</div>}
       {error && <p role="alert">{error}</p>}
-      <small>Enter to apply · Esc to cancel</small>
+      <div className="name-actions">
+        <button type="button" onClick={close}>Cancel</button>
+        <button type="submit">Save</button>
+      </div>
     </form>
   </dialog>;
 }
 
 const examples = ["Journal","Research","Engineering"];
 type Filter = "All"|"Starred"|"Archive";
+export type ShelfPosition = {filter:Filter; folder:string; query:string; scroll:number};
 type Props = {
+  position?:React.MutableRefObject<ShelfPosition | undefined>;
+  masthead?:React.ReactNode;
   theme?:string; current?:string; activeDoc:JSONContent; currentName:string;
   navigate:(id?:string,initial?:JSONContent,folder?:string,name?:string)=>Promise<void>;
   openMatch:(id:string,query:string)=>void; back:()=>void; changed:(info:FileInfo)=>void; error:string|null;
@@ -143,20 +150,60 @@ function matchExcerpt(text:string,query:string,formulae:Formula[]=[]) {
   return <span className="match-line">{start>40?"…":""}{pieces}{pos<text.length?"…":""}</span>;
 }
 
-export function Library({theme,current,activeDoc,currentName,navigate,openMatch,back,changed,error}:Props) {
+export function Library({masthead,position,theme,current,activeDoc,currentName,navigate,openMatch,back,changed,error}:Props) {
+  // The document workspace is keyed by file. Remember this list only for
+  // the trip into a document and back, never across sessions or accounts.
+  const [start] = useState(() => position?.current);
+  const [searchMode, setSearchMode] = useState(!!start?.query);
+  const templates = useRef<HTMLDialogElement>(null);
+  const [loaded,setLoaded] = useState(false);
   const [items,setItems] = useState<FileInfo[]>([]);
-  const [filter,show] = useState<Filter>("All");
-  const [folder,setFolder] = useState("");
-  const [query,search] = useState("");
-  const [list,layout] = useState(false);
+  const [filter,show] = useState<Filter>(start?.filter ?? "All");
+  const [folder,setFolder] = useState(start?.folder ?? "");
+  const [query,search] = useState(start?.query ?? "");
+  const [list,layout] = useState(() => {
+    if (!masthead) return false;
+    try { return localStorage.getItem("inkwrite.mobile.layout") !== "grid"; }
+    catch { return true; }
+  });
+  const switchLayout = () => {
+    layout(!list);
+    if (masthead) {
+      try { localStorage.setItem("inkwrite.mobile.layout", list ? "grid" : "list"); }
+      catch { /* The current session can still switch layouts. */ }
+    }
+  };
   const [notice,fail] = useState("");
   const [editing,edit] = useState<{file:FileInfo; move:boolean}>();
   const searchBox = useRef<HTMLInputElement>(null);
+  function cancelSearch() {
+    searchBox.current?.blur();
+    search("");
+    setSearchMode(false);
+  }
   const results = useRef<HTMLDivElement>(null);
+  function visit(id:string) {
+    if (position) position.current = {filter, folder, query, scroll:results.current?.closest(".shelf")?.scrollTop ?? 0};
+    openMatch(id,query.trim());
+  }
+  const restore = useRef(start);
+  useLayoutEffect(()=>{
+    if (position) position.current = undefined;
+    if (!masthead) return;
+    const saved=restore.current;
+    if (saved && saved.query===query && saved.folder===folder && saved.filter===filter) return;
+    restore.current=undefined;
+    results.current?.closest(".shelf")?.scrollTo(0,0);
+  },[masthead,position,query,filter,folder]);
   const term=query.trim().toLocaleLowerCase().replace(/\s+/g," ");
   const searching=!!term;
   const [bodies,indexBodies]=useState(new Map<string,ReturnType<typeof searchable>>());
   const [busy,setBusy]=useState(false);
+  useLayoutEffect(()=>{
+    if (!loaded || !restore.current || (searching && bodies.size < items.length && !notice)) return;
+    results.current?.closest(".shelf")?.scrollTo(0,restore.current.scroll);
+    restore.current=undefined;
+  },[loaded,items,searching,bodies,notice]);
   // Read saved text only while searching. Keep it in this library instance,
   // without enlarging the persistent index or ever executing an embed.
   useEffect(()=>{
@@ -176,7 +223,7 @@ export function Library({theme,current,activeDoc,currentName,navigate,openMatch,
       .finally(()=>{if(!cancelled) setBusy(false);});
     return ()=>{cancelled=true;};
   },[items,searching,activeDoc,current]);
-  const refresh = () => files().then(setItems,()=>fail("Couldn’t read your documents."));
+  const refresh = () => files().then(setItems,()=>fail("Couldn’t read your documents.")).finally(()=>setLoaded(true));
   useEffect(()=>{
     void refresh();
     window.addEventListener("focus", refresh);
@@ -193,14 +240,15 @@ export function Library({theme,current,activeDoc,currentName,navigate,openMatch,
       }
       if (e.key === "Escape") {
         e.preventDefault();
-        if (query) search("");
+        if (searchMode) cancelSearch();
+        else if (query) search("");
         else if (folder) setFolder("");
         else back();
       }
     };
     window.addEventListener("keydown",key);
     return ()=>window.removeEventListener("keydown",key);
-  },[back,editing,folder,query]);
+  },[back,editing,folder,query,searchMode]);
   const update = async (file:FileInfo,patch:FilePatch) => {
     await editFile(file.id,patch);
     const info = {...file,...patch};
@@ -226,27 +274,36 @@ export function Library({theme,current,activeDoc,currentName,navigate,openMatch,
       .some(value=>value?.toLocaleLowerCase().replace(/\s+/g," ").includes(term));
   }).sort((a,b)=> b.modified-a.modified);
   const newDoc = () => void navigate(undefined,undefined,folder||undefined);
-  return <div className="library">
+  const choices = <section className="examples">
+          <h2>{masthead ? "Choose a template" : "Start from an example"}</h2>
+          <div>{examples.map(type=><button key={type} onClick={()=>{ templates.current?.close(); void navigate(undefined,scenes[type],masthead ? folder || undefined : undefined); }}>
+            <span aria-hidden className={"mini-book "+type}><i>{type==="Journal"?"Aa":type==="Research"?"∑":"{ }"}</i></span>
+            {type}<ArrowUpRight size={14}/>
+          </button>)}</div>
+        </section>;
+  return <div className="library" data-searching={searching} data-mobile-search={searchMode || undefined}>
+    {masthead}
     <header className="shelf-bar">
       <button title="Back to writing" aria-label="Back to document" onClick={back}><ArrowLeft size={16}/><span className="inkwrite-mark"/><span>{currentName}</span></button>
-      <label><Search size={16}/><input type="search" aria-label="Search documents" placeholder="Search" value={query}
-        ref={searchBox} onChange={e=>search(e.target.value)}
+      <label><Search size={16}/><input type="search" aria-label="Search documents" placeholder={masthead ? "Search documents" : "Search"} value={query}
+        ref={searchBox} onFocus={()=>{if(masthead) setSearchMode(true);}} onChange={e=>search(e.target.value)}
         onKeyDown={e=>{
           if(e.nativeEvent.isComposing || !visible.length) return;
           if(e.key==="Enter" && searching) {
             e.preventDefault();
-            openMatch(visible[0].id,query.trim());
+            visit(visible[0].id);
           } else if (e.key==="ArrowDown") {
             e.preventDefault();
             results.current?.querySelector<HTMLButtonElement>(".open-card")?.focus();
           }
         }}/></label>
-      <button className="shelf-new" onClick={newDoc} aria-label="New document"><Plus size={16}/>New<span> document</span></button>
+      {searchMode && <button className="leave-search" onClick={cancelSearch}>Cancel</button>}
+      {!masthead && <button className="shelf-new" onClick={newDoc} aria-label="New document"><Plus size={16}/>New<span> document</span></button>}
     </header>
     <main className="shelf">
       <div className="shelf-inner">
         <div className="shelf-title">
-          <h1>{folder || (filter==="All" ? "Documents" : filter)}<sup>{visible.length}</sup></h1>
+          <h1>{folder || (filter==="All" ? (masthead ? "On this device" : "Documents") : filter)}<sup>{visible.length}</sup></h1>
         </div>
         <div className="shelf-options">
           {(["All","Starred","Archive"] as const).map((name,i)=>{
@@ -264,13 +321,13 @@ export function Library({theme,current,activeDoc,currentName,navigate,openMatch,
               </Menu.Popup>
             </Menu.Positioner></Menu.Portal>
           </Menu.Root>
-          {!searching && <button className="switch-layout" title={list?"Grid view":"List view"} onClick={()=>layout(!list)}>{list?<LayoutGrid size={17}/>:<List size={18}/>}</button>}
+          {!searching && !searchMode && <button className="switch-layout" title={list?"Grid view":"List view"} onClick={switchLayout}>{list?<LayoutGrid size={17}/>:<List size={18}/>}</button>}
         </div>
         {(error || notice) && <p role="alert">{error || notice}</p>}
         {filter==="All" && !folder && !query && folders.length>0 && <div className="folder-row">
           {folders.map(name=><button onClick={()=>setFolder(name)} key={name}><Folder size={17}/>{name}<small>{all.filter(f=>f.folder===name && !f.archived).length}</small></button>)}
         </div>}
-        <div ref={results} className={list || searching ? "documents rows" : "documents"}
+        <div ref={results} className={list || searching || searchMode ? "documents rows" : "documents"}
           onKeyDown={e=>{
             if(!searching || !["ArrowUp","ArrowDown"].includes(e.key)) return;
             const buttons=Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>(".open-card"));
@@ -287,7 +344,7 @@ export function Library({theme,current,activeDoc,currentName,navigate,openMatch,
             const headingText=heading?.includes("\uFFFC") ? <MathText text={heading} math={math}/> : file.title;
             const date = new Date(file.modified);
             return <article key={file.id} className="file-card" data-active={file.id===current} data-kind={file.kind}>
-              <button className="open-card" aria-label={"Open "+name} onClick={()=>openMatch(file.id,query.trim())}>
+              <button className="open-card" aria-label={"Open "+name} onClick={()=>visit(file.id)}>
                 <div className="paper-preview">
                   <div><b>{headingText}</b>
                     {!searching && !list && file.kind==="drawing" && (file.title==="Drawing" || file.excerpt.includes("[Drawing]")) ?
@@ -299,7 +356,7 @@ export function Library({theme,current,activeDoc,currentName,navigate,openMatch,
                   <strong>{file.starred && <Star size={13} fill="currentColor"/>}{name}</strong>
                   {searching && (matchExcerpt(bodies.get(file.id)?.text ?? file.excerpt,term,bodies.get(file.id)?.formulae) ??
                     matchExcerpt(file.name || file.title,term) ?? matchExcerpt(file.title,term) ?? matchExcerpt(file.folder ?? "",term))}
-                  <small>{file.id===current && <em>Open</em>}{file.folder && file.folder+" · "}<time title={date.toLocaleString()}>{date.toLocaleDateString(undefined,{month:"short",day:"numeric"})}</time></small>
+                  <small>{file.id===current && <em>{masthead ? "Last opened" : "Open"}</em>}{file.folder && file.folder+" · "}<time title={date.toLocaleString()}>{date.toLocaleDateString(undefined,{month:"short",day:"numeric"})}</time></small>
                 </div>
               </button>
               <Menu.Root modal={false}>
@@ -318,19 +375,25 @@ export function Library({theme,current,activeDoc,currentName,navigate,openMatch,
             </article>;
           })}
         </div>
-        {!visible.length && <div className="shelf-empty">
+        {loaded && !visible.length && <div className="shelf-empty">
           {query ? busy ? "Searching…" : "No matching documents" : filter==="Starred" ? "Star a document from its ··· menu to keep it here." : filter==="Archive" ? "Your archive is empty." : "No documents here yet."}
           {query && <button onClick={()=>search("")}><X size={14}/>Clear search</button>}
         </div>}
-        {!query && !folder && filter==="All" && <section className="examples">
-          <h2>Start from an example</h2>
-          <div>{examples.map(type=><button key={type} onClick={()=>navigate(undefined,scenes[type])}>
-            <span aria-hidden className={"mini-book "+type}><i>{type==="Journal"?"Aa":type==="Research"?"∑":"{ }"}</i></span>
-            {type}<ArrowUpRight size={14}/>
-          </button>)}</div>
-        </section>}
+        {!masthead && !query && !folder && filter==="All" && choices}
       </div>
     </main>
+    {masthead && <>
+      <footer className="library-actions">
+        <button aria-haspopup="dialog" onClick={()=>templates.current?.showModal()}><BookOpen size={19}/>Templates</button>
+        <button className="shelf-new" onClick={newDoc} aria-label="New document"><Plus size={21}/>New page</button>
+      </footer>
+      <dialog className="templates" aria-label="Templates" ref={templates} onCancel={e=>{e.preventDefault();dismissSheet(templates.current);}}
+        onClick={e=>{ if(e.target===e.currentTarget) dismissSheet(templates.current); }}>
+        <div>{choices}
+          <button aria-label="Close templates" onClick={()=>dismissSheet(templates.current)}><X size={20}/></button>
+        </div>
+      </dialog>
+    </>}
     {editing && <NameDialog title={editing.move?"Move to folder":"Rename document"} folders={editing.move?folders:undefined}
       value={editing.move ? editing.file.folder||"" : editing.file.name || editing.file.title}
       close={()=>edit(undefined)} save={value=>update(editing.file,editing.move?{folder:value}:{name:value})}/>}

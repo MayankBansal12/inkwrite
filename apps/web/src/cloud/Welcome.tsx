@@ -50,11 +50,13 @@ function SocialLink({ provider, path, last }: { provider: SocialProvider; path: 
 
 export default function Welcome({
   id,
+  phone = false,
   retry,
   pending,
   choices,
 }: {
   id?: string;
+  phone?: boolean;
   retry: boolean;
   choices: ReturnType<typeof signInChoices>;
   pending: { email: string; link: boolean; sentAt: number } | null;
@@ -133,9 +135,9 @@ export default function Welcome({
   );
   const divider = <div className="welcome-or">or</div>;
   return (
-    <main className="welcome">
+    <main className="welcome" data-phone={phone || undefined}>
       <section className="welcome-sheet">
-        <a href="/" className="welcome-brand" aria-label="Inkwrite home">
+        <a href={phone ? undefined : "/"} className="welcome-brand" aria-label="Inkwrite home">
           <Ink size={24} />
           <Wordmark solid />
         </a>
@@ -259,9 +261,7 @@ export default function Welcome({
             </>
           )}
         </div>
-        <a href="/playground" className="welcome-local">
-          Try the playground without signing in
-        </a>
+        <a href="/playground" className="welcome-local">{phone ? "Write on this device" : "Try the playground without signing in"}</a>
       </section>
       <img className="welcome-art" src={painting.src} alt="" />
     </main>

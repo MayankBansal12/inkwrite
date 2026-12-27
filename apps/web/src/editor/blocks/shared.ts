@@ -1,9 +1,11 @@
+import type { Node as DocNode } from "@tiptap/pm/model";
+import { canJoin } from "@tiptap/pm/transform";
 import type { Editor, Range } from "@tiptap/core";
 import { closeHistory, isHistoryTransaction } from "@tiptap/pm/history";
 import { GapCursor } from "@tiptap/pm/gapcursor";
 import type { EditorView } from "@tiptap/pm/view";
 import { Plugin, PluginKey, TextSelection, NodeSelection, type Transaction } from "@tiptap/pm/state";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 // ProseMirror needs a text selection to store formatting before typing.
 // A provisional caption belongs to the caret until the writer adds content.
@@ -81,7 +83,99 @@ export function exitAfter(editor: Editor, pos: number) {
 
 // A newly inserted canvas should open only for the writer who inserted it.
 // Object identity stays local, even when the transaction is broadcast.
-export const newDrawings = new WeakSet<import("@tiptap/pm/model").Node>();
+export const newDrawings = new WeakSet<DocNode>();
+const newSources = new WeakSet<DocNode>();
+const splitParagraphs = new WeakMap<DocNode, [DocNode, DocNode]>();
+
+export function markInsertion(tr: Transaction, step = tr.steps.length - 1) {
+  const inserted = tr.docs[step + 1] ?? tr.doc;
+  tr.mapping.maps[step]?.forEach((start, end, from, to) => {
+    inserted.nodesBetween(from, to, (node, pos) => {
+      if (node.type.name === "drawing") newDrawings.add(node);
+      else if (["mathBlock", "mathInline", "htmlBlock"].includes(node.type.name)) newSources.add(node);
+      else return;
+      const before = tr.docs[step]?.resolve(start);
+      if (!before || start !== end || !before.parent.isTextblock ||
+          !before.parentOffset || before.parentOffset === before.parent.content.size) return;
+      const left = inserted.resolve(pos).nodeBefore;
+      const right = inserted.resolve(pos + node.nodeSize).nodeAfter;
+      if (left?.isTextblock && right?.isTextblock) splitParagraphs.set(node, [left, right]);
+    });
+  });
+}
+
+export function cancelBlock(editor: Editor, pos: number, node: DocNode) {
+  const tr = editor.state.tr;
+  if (!editor.isEditable || !tr.doc.nodeAt(pos)?.eq(node)) return;
+  const split = splitParagraphs.get(node);
+  tr.delete(pos, pos + node.nodeSize);
+  // Only rejoin our own split if neither half has been edited in the meantime.
+  if (split && tr.doc.resolve(pos).nodeBefore?.eq(split[0]) &&
+      tr.doc.resolve(pos).nodeAfter?.eq(split[1]) && canJoin(tr.doc,pos)) {
+    tr.join(pos);
+    tr.setSelection(TextSelection.create(tr.doc,pos-1));
+  }
+  editor.view.dispatch(tr);
+}
+
+// A field or live canvas can contain changes before there are sync steps.
+const activeBlocks = new WeakMap<Editor, number>();
+export function editingBlock(editor: Editor) { return !!activeBlocks.get(editor); }
+export function useBlockActivity(editor: Editor, active: boolean) {
+  useLayoutEffect(() => {
+    if (!active) return;
+    const update = (delta: number) => {
+      activeBlocks.set(editor, (activeBlocks.get(editor) ?? 0) + delta);
+      window.dispatchEvent(new Event("inkwrite:block"));
+    };
+    update(1);
+    return () => update(-1);
+  }, [editor, active]);
+}
+
+export function useSource(editor: Editor, node: DocNode, getPos: () => number | undefined,
+  key: "html" | "latex", starter: string) {
+  const [draft, setDraft] = useState<string | null>(() =>
+    editor.isEditable && !node.attrs[key] && newSources.has(node) ? starter : null);
+  const base = useRef(node);
+  const finished = useRef(false);
+  const [conflict, warn] = useState(false);
+  useBlockActivity(editor, draft !== null);
+  useSourceBackup(editor, getPos, key, conflict ? null : draft);
+  const open = () => {
+    if (!editor.isEditable || draft !== null) return;
+    base.current = node;
+    finished.current = false;
+    setDraft(String(node.attrs[key] ?? ""));
+  };
+  useEditRequest(getPos, open);
+  const dismiss = () => {
+    finished.current = true;
+    warn(false);
+    setDraft(null);
+  };
+  const finish = (moveCursor: boolean) => {
+    if (finished.current || draft === null) return;
+    const pos = getPos();
+    if (pos === undefined || editor.isDestroyed) return;
+    const value = draft.trim();
+    const live = editor.state.doc.nodeAt(pos);
+    if (!editor.isEditable || !live?.eq(base.current)) {
+      if (value && value !== base.current.attrs[key] && value !== live?.attrs[key]) warn(true);
+      else dismiss();
+      return;
+    }
+    dismiss();
+    if (!value) {
+      cancelBlock(editor, pos, live);
+      if (moveCursor) editor.view.focus();
+      return;
+    }
+    if (value !== live.attrs[key]) setBlockAttrs(editor, pos, { [key]: value }, !live.attrs[key]);
+    if (moveCursor) exitAfter(editor, pos);
+  };
+  return { draft, setDraft, open, finish, conflict, dismiss };
+}
 
 // A new block starts its own undo step, so undoing it never takes the
 // writing just before it along (typing within half a second shares one step).
@@ -92,13 +186,7 @@ export function insertBlock(editor: Editor, range: Range, content: Record<string
     .command(({ tr }) => (closeHistory(tr), true))
     .insertContent(content)
     .command(({ tr }) => {
-      if (!Array.isArray(content) && content.type === "drawing") {
-        tr.mapping.maps.at(-1)?.forEach((_a, _b, from, to) => {
-          tr.doc.nodesBetween(from, to, node => {
-            if (node.type.name === "drawing") newDrawings.add(node);
-          });
-        });
-      }
+      if (!Array.isArray(content)) markInsertion(tr);
       return true;
     })
     .run();
@@ -160,7 +248,7 @@ export function useSourceBackup(editor:Editor, getPos:()=>number|undefined, key:
       const pos=getPos();
       if (editor.isDestroyed || pos==null) return;
       const node=editor.state.doc.nodeAt(pos);
-      if(!node || node.attrs[key]===value.trim()) return;
+      if(!node || !(key in node.attrs) || node.attrs[key]===value.trim()) return;
       checkpointAttrs(event, editor, pos, { [key]: value.trim() });
     };
     window.addEventListener("inkwrite:checkpoint",save);

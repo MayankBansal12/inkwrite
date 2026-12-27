@@ -1,0 +1,11 @@
+<resources>
+  <style name="Ink" parent="android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:fontFamily">sans</item>
+    <item name="android:windowBackground">#fffdf8</item>
+    <item name="android:colorAccent">#2b2f8f</item>
+    <item name="android:statusBarColor">#fffdf8</item>
+    <item name="android:navigationBarColor">#fffdf8</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:windowLightNavigationBar">true</item>
+  </style>
+</resources>

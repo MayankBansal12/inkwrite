@@ -21,15 +21,20 @@ function Discussion(props: Props) {
     el.querySelector("textarea")?.focus();
     return () => el.close();
   }, []);
+  function dismiss() {
+    if (ref.current?.querySelector("textarea")?.value.trim() &&
+        !window.confirm("Discard your unsent comment?")) return;
+    props.close();
+  }
   return (
-    <dialog className="cloud-share cloud-activity" ref={ref} aria-label="Comments" onCancel={props.close}>
+    <dialog className="cloud-share cloud-activity" ref={ref} aria-label="Comments" onCancel={event => { event.preventDefault(); dismiss(); }}>
       <header>
         <h2>Comments</h2>
-        <button aria-label="Close" onClick={props.close}>
+        <button aria-label="Close" onClick={dismiss}>
           <X size={18} />
         </button>
       </header>
-      <Comments {...props} />
+      <Comments {...props} close={dismiss} />
     </dialog>
   );
 }

@@ -2,8 +2,8 @@ import { graphite } from "./FirstStroke";
 import type { ExcalidrawFreeDrawElement } from "@excalidraw/excalidraw/element/types";
 import { restoreElements, CaptureUpdateAction, Excalidraw, exportToSvg, getCommonBounds, hashElementsVersion, newElementWith } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
-import { Minus, Plus, Ellipsis, Circle, CornerDownLeft, Diamond, Eraser, Hand, Maximize2, Minimize2, MousePointer2, MoveUpRight, Pencil, Square, Type, Undo2, Redo2, Scan, PanelsTopLeft } from "lucide-react";
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { Shapes, Minus, Plus, Ellipsis, Circle, CornerDownLeft, Diamond, Eraser, Hand, Maximize2, Minimize2, MousePointer2, MoveUpRight, Pencil, Square, Type, Undo2, Redo2, Scan, PanelsTopLeft } from "lucide-react";
+import { Fragment, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 
 type Api = Parameters<NonNullable<React.ComponentProps<typeof Excalidraw>["excalidrawAPI"]>>[0];
 type Paper = { x:number; y:number; width:number; height:number; inset:number };
@@ -41,6 +41,7 @@ type Props = {
   ref: Ref<DrawingHandle>;
   onReady: () => void;
   scene: Scene | null;
+  phone: boolean;
   expanded: boolean;
   toggle: () => void;
   changed: () => void;
@@ -48,20 +49,39 @@ type Props = {
   initialHeight: number;
 };
 
-export default function DrawingEditor({ ref, onReady, scene, expanded, toggle, changed, write, initialHeight }: Props) {
+export default function DrawingEditor({ phone, ref, onReady, scene, expanded, toggle, changed, write, initialHeight }: Props) {
   const api = useRef<Api | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
+  const [unavailable, setUnavailable] = useState({undo:true,redo:true});
+  useEffect(()=>{
+    const root = host.current;
+    if (!phone || !ready || !root) return;
+    // Excalidraw owns history, including erases and multi-stroke edits.
+    // Mirror its native buttons, falling back to keyboard commands if absent.
+    const refresh = () => {
+      const disabled = (name:string) => !!root.querySelector<HTMLButtonElement>(
+        `[data-testid="button-${name}"]`)?.disabled;
+      const undo = disabled("undo"), redo = disabled("redo");
+      setUnavailable(prev=>prev.undo === undo && prev.redo === redo ? prev : {undo,redo});
+    };
+    const watch = new MutationObserver(refresh);
+    watch.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:["disabled"]});
+    refresh();
+    return ()=>watch.disconnect();
+  },[phone,ready]);
   const [tool, setTool] = useState("selection");
   const [height, setHeight] = useState(initialHeight);
   const existing = useRef(!!scene);
   const paper = useRef(scene?.paper);
   const [advanced, setAdvanced] = useState(false);
+  const [shapes,setShapes] = useState(false);
   const [more,setMore] = useState(false);
   const [palette, setPalette] = useState(false);
   const [color, setColor] = useState(colors[0]);
   const [weight, setWeight] = useState(2);
   const previous = useRef<number | null>(null);
+  const Controls = phone ? "div" : Fragment;
   const native = expanded && advanced;
   const focus = () => host.current?.querySelector<HTMLElement>(".excalidraw")?.focus({ preventScroll: true });
   const fit = (editing=false) => {
@@ -81,7 +101,8 @@ export default function DrawingEditor({ ref, onReady, scene, expanded, toggle, c
       const selected=elements.filter(el=>selectedElementIds[el.id]);
       // Only zoom into a part of the drawing when the writer selected it.
       const [x,y,right,bottom]=getCommonBounds(selected.length ? selected : elements);
-      const scale=Math.min((width-20)/Math.max(1,right-x),(height-20)/Math.max(1,bottom-y));
+      const margin=phone ? 48 : 20;
+      const scale=Math.min((width-margin)/Math.max(1,right-x),(height-margin)/Math.max(1,bottom-y));
       const value=Math.min(1.65,Math.max(.1,scale*(selected.length ? .8 : 1))) as typeof zoom.value;
       a.updateScene({appState:{zoom:{value},scrollX:width/(2*value)-(right+x)/2,
         scrollY:height/(2*value)-(bottom+y)/2},captureUpdate:CaptureUpdateAction.NEVER});
@@ -158,13 +179,13 @@ export default function DrawingEditor({ ref, onReady, scene, expanded, toggle, c
   }, []);
 
   useEffect(() => {
-    if (!more && !palette) return;
+    if (!more && !palette && !shapes) return;
     const close = (e:KeyboardEvent) => {
-      if(e.key==="Escape") {e.preventDefault(); e.stopPropagation(); setMore(false); setPalette(false); focus();}
+      if(e.key==="Escape") {e.preventDefault(); e.stopPropagation(); setShapes(false); setMore(false); setPalette(false); focus();}
     };
     document.addEventListener("keydown",close,true);
     return ()=>document.removeEventListener("keydown",close,true);
-  },[more,palette]);
+  },[more,palette,shapes]);
 
   const fittedWidth = useRef(0);
   useEffect(() => {
@@ -218,40 +239,57 @@ export default function DrawingEditor({ ref, onReady, scene, expanded, toggle, c
 
   return (
     <>
-      <div ref={toolbar} className="drawing-tools" aria-hidden={!ready} role="toolbar" aria-label="Drawing tools" onMouseDown={e => e.preventDefault()}>
-        {!native && <>
-          {tools.slice(0,6).map(([type, label, Icon]) => (
+      <div ref={toolbar} className={phone ? "drawing-tools phone-drawing" : "drawing-tools"} aria-hidden={!ready} role="toolbar" aria-label="Drawing tools" onMouseDown={e => e.preventDefault()}>
+        {phone && <div className="sketch-head">
+          <button title="Undo drawing" disabled={unavailable.undo} onClick={()=>history(false)}><Undo2 size={19}/></button>
+          <button title="Redo drawing" disabled={unavailable.redo} onClick={()=>history(true)}><Redo2 size={19}/></button>
+          {native && <button onClick={()=>setAdvanced(false)}>Simple tools</button>}
+          <button className="return-write" title="Back to writing" onClick={write}>Done</button>
+        </div>}
+        {!native && <Controls {...(phone ? {className:"sketch-controls"} : {})}>
+          {tools.slice(0,phone ? 7 : 6).filter(([type])=>!phone || !["rectangle","ellipse","arrow"].includes(type)).map(([type, label, Icon]) => (
             <button className={"pick-"+type} key={type} title={label} aria-label={label} aria-pressed={tool === type} onClick={() => {
-              setMore(false); setPalette(false);
+              setShapes(false); setMore(false); setPalette(false);
               api.current?.setActiveTool({ type });
               focus();
             }}><Icon size={17} /></button>
           ))}
+          {phone && <>
+            <button title="Shapes" aria-expanded={shapes} aria-pressed={["arrow","rectangle","ellipse","diamond"].includes(tool)}
+              onClick={()=>{setMore(false);setPalette(false);setShapes(!shapes);}}><Shapes size={19}/></button>
+            {shapes && <div className="drawing-palette shape-options">
+              {tools.filter(([type])=>["arrow","rectangle","ellipse","diamond"].includes(type)).map(([type,label,Icon])=>
+                <button key={type} title={label} aria-pressed={tool===type} onClick={()=>{
+                  setShapes(false); api.current?.setActiveTool({type}); focus();
+                }}><Icon size={20}/></button>)}
+            </div>}
+          </>}
           <span className="rule"/>
-          <button title="Stroke color and width" aria-expanded={palette} onClick={() => {setMore(false); setPalette(!palette);}}>
+          <button title="Stroke color and width" aria-expanded={palette} onClick={() => {setShapes(false); setMore(false); setPalette(!palette);}}>
             <i className="ink-dot" style={{ background: color }}/>
           </button>
           <button title="More drawing tools" aria-expanded={more} className={tools.slice(6).some(([t])=>t===tool)?"more-active":""}
-            onClick={()=>{setPalette(false);setMore(!more);}}><Ellipsis size={17}/></button>
+            onClick={()=>{setShapes(false);setPalette(false);setMore(!more);}}><Ellipsis size={17}/></button>
           {more && <div className="drawing-palette more-options">
             {expanded && <button className="phone-advanced" onClick={()=>{setMore(false);setAdvanced(true);}}><PanelsTopLeft size={16}/>All tools</button>}
-            {tools.filter(([type],i)=>type==="ellipse" || i>=6).map(([type,label,Icon])=><button className={"more-"+type} key={type} aria-pressed={tool===type}
+            {tools.filter(([type],i)=>phone ? type==="eraser" || type==="hand" : type==="ellipse" || i>=6).map(([type,label,Icon])=><button className={"more-"+type} key={type} aria-pressed={tool===type}
               onClick={()=>{api.current?.setActiveTool({type});setMore(false);focus();}}><Icon size={16}/>{label}</button>)}
             <button title="Fit drawing" onClick={()=>{fit();setMore(false);}}><Scan size={16}/>Fit drawing</button>
-            <button title="Undo drawing" onClick={() => history(false)}><Undo2 size={16} />Undo drawing</button>
-            <button title="Redo drawing" onClick={() => history(true)}><Redo2 size={16} />Redo drawing</button>
+            {!phone && <><button title="Undo drawing" onClick={() => history(false)}><Undo2 size={16} />Undo drawing</button>
+            <button title="Redo drawing" onClick={() => history(true)}><Redo2 size={16} />Redo drawing</button></>}
           </div>}
-        </>}
-        {expanded && <button className={native ? "advanced":"advanced full-tools"} title={native ? "Simple tools" : "All tools"} aria-pressed={native} onClick={() => { setMore(false); setAdvanced(!native); setPalette(false); }}>
+        </Controls>}
+        {!phone && <>{expanded && <button className={native ? "advanced":"advanced full-tools"} title={native ? "Simple tools" : "All tools"} aria-pressed={native} onClick={() => { setMore(false); setAdvanced(!native); setPalette(false); }}>
           <PanelsTopLeft size={16}/><span>{native ? "Simple" : "All tools"}</span>
         </button>}
-        <button title={expanded ? "Return to page" : "Expand drawing"} onClick={() => { setPalette(false); setMore(false); toggle(); }}>
+        <button title={expanded ? "Return to page" : "Expand drawing"} onClick={() => { setShapes(false); setPalette(false); setMore(false); toggle(); }}>
           {expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
         </button>
         <button className="return-write" title="Back to writing" aria-label="Back to writing" onClick={write}>
           <CornerDownLeft size={15}/><span>To text</span>
         </button>
-        {palette && <div className="drawing-palette">
+        </>}
+        {palette && <div className="drawing-palette stroke-palette">
           {colors.map((c,i) => <button key={c} aria-pressed={color === c} title={["Graphite","Teal","Blue","Red","Ochre","Violet"][i]} onClick={() => stroke(c,weight)}>
             <i className="ink-dot" style={{background:c}}/>
           </button>)}
@@ -270,7 +308,7 @@ export default function DrawingEditor({ ref, onReady, scene, expanded, toggle, c
         style={{ height: expanded ? undefined : existing.current ? "calc("+height+"px - var(--tools-size,52px))" : height }}
         onPointerDownCapture={() => {
           strokeVersion.current = hashElementsVersion(api.current?.getSceneElements() ?? []);
-          setPalette(false); setMore(false);
+          setShapes(false); setPalette(false); setMore(false);
         }}
         onTouchStartCapture={event => {
           // The Text tool already starts editing on pointerdown. A preceding
@@ -310,7 +348,7 @@ export default function DrawingEditor({ ref, onReady, scene, expanded, toggle, c
             appState: {
               viewBackgroundColor: "transparent", currentItemStrokeColor: colors[0],
               activeTool: { type: scene ? "selection" : "freedraw", lastActiveTool: null, locked: false, customType: null },
-            }, scrollToContent: !scene?.paper,
+            }, scrollToContent: !phone && !scene?.paper,
           }}
           UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false, export: false, saveAsImage: false, changeViewBackgroundColor: false } }}
         />

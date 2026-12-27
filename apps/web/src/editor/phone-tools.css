@@ -1,0 +1,190 @@
+.pencil {
+  display:flex; flex:none; align-items:center; padding:4px max(4px,calc((100% - 540px)/2)); border-top:1px solid var(--line);
+  background:var(--panel); color:var(--text); user-select:none;
+}
+.pencil button {
+  display:flex; align-items:center; justify-content:center; height:44px; min-width:0; flex:1; padding:0;
+  border:0; background:none; border-radius:12px; color:inherit;
+}
+.pencil svg { width:20px; height:20px; stroke-width:1.85; flex:none; }
+.pencil button:disabled { opacity:.34; }
+.pencil button:enabled:active { background:var(--faint); }
+.pencil button[aria-pressed=true] { background:var(--accent-soft); color:var(--accent); }
+.pencil > button:first-child { color:var(--accent); }
+.pencil > span { padding:0 4px; font-size:11px; color:var(--muted); max-width:55px; text-align:center; }
+.pencil > span[data-error=true] { color:#b64131; }
+.desk-main:has(.drawing-editor,.math-editor,.html-editor,.review-slot:not(:empty),.appearance-panel) .pencil { display:none; }
+.block-sheet { max-width:100%; width:min(100%,540px); inset:auto 0 0; margin:0 auto; padding:0; border:0; border-radius:24px 24px 0 0; color:var(--text); background:var(--panel); max-height:85dvh; }
+.block-sheet::backdrop { background:#11132955; }
+.block-sheet header { position:sticky; top:0; background:var(--panel); display:flex; align-items:center; justify-content:space-between; padding:8px 10px 8px 20px; font-size:18px; font-weight:600; border-bottom:1px solid var(--line); }
+.block-sheet header button { flex:none; width:44px; }
+.block-sheet section>div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:8px 10px 16px; }
+.block-sheet section>div button { justify-content:flex-start; gap:10px; padding:0 10px; height:50px; font-size:14px; }
+.block-sheet section>div svg { color:var(--accent); }
+@media(max-width:348px) {
+  .pencil > span { font-size:10px; max-width:46px; }
+  .block-sheet section>div button { font-size:13px; padding-inline:6px; gap:6px; }
+}
+@media(max-width:680px) {
+  .app .writing-area[data-phone=true] .bubble .primary-tools button { min-width:39px; min-height:42px; }
+  .app .writing-area[data-phone=true] .bubble:not(.docked):has(.primary-tools) {
+    width:100% !important; max-width:none; border-radius:16px 16px 0 0;
+    padding:4px; background:var(--faint); box-shadow:0 -4px 12px #16163b0b;
+  }
+  .app .writing-area[data-phone=true] .bubble:not(.docked) .primary-tools {
+    width:100%; max-width:420px; flex-wrap:nowrap; gap:0;
+  }
+  .app .writing-area[data-phone=true] .bubble:not(.docked) .primary-tools .tool-group { display:contents; }
+  .app .writing-area[data-phone=true] .bubble:not(.docked) .primary-tools button { flex:1; min-width:0; height:44px; }
+  .app .writing-area:has(.pencil) .bubble:not(.docked) .primary-tools .quick-emphasis { display:none; }
+  .app .writing-area[data-phone=true] .bubble svg { width:18px; height:18px; }
+  .app .writing-area[data-phone=true] .bubble .type-panel { max-width:344px; }
+  .app .writing-area[data-phone=true] .bubble select { height:42px; }
+  .app .writing-area[data-phone=true] .format-panel .format-row { justify-content:space-between; }
+  .desk-main:has(.pencil) .bubble .format-row button { min-height:40px; }
+}
+
+.writing-area[data-phone=true] .shortcut-hint { display:none; }
+.writing-area[data-phone=true] .source-done {
+  display:block; align-self:flex-end; min-width:76px; height:44px; background:var(--accent);
+  color:var(--panel); font:600 14px "DM Sans",system-ui; border:0; border-radius:12px;
+}
+.app .writing-area[data-phone=true] .source-tools button { width:42px; height:42px; }
+
+/* System WebView 109 cannot evaluate color-mix. Preserve selection and diffs. */
+@supports not (color:color-mix(in srgb, red, blue)) {
+  .prose ::selection { background:rgba(58,80,189,.23); }
+  .prose .ai-original,.prose .ai-removed,.saved-diff del { background:#f2676738; }
+  .prose .ai-added,.saved-diff ins { background:#1fb87938; }
+  .prose .ai-current { box-shadow:0 2px 0 var(--accent); }
+  .appearance-panel input[type=range] {
+    background:linear-gradient(to right,var(--accent) var(--fill),var(--line) var(--fill)) center/100% 4px no-repeat;
+  }
+  .app .is-selected { outline:1px solid var(--accent); }
+  .app :is(button,select):focus-visible { outline:1.5px solid var(--accent); }
+}
+
+/* The canvas owns the screen while a drawing is open. */
+.app .writing-area[data-phone=true] .drawing-editor.expanded {
+  inset:0; padding:56px 0 60px; border:none; border-radius:0; box-shadow:none;
+}
+.app .writing-area[data-phone=true] .drawing-editor.expanded:has(.drawing-host.native) { padding-bottom:0; }
+.app .writing-area[data-phone=true] .first-stroke { inset:56px 0 60px; height:calc(100% - 116px); }
+.app .drawing-editor .drawing-tools.phone-drawing { display:contents; }
+.app .phone-drawing :is(.sketch-head,.sketch-controls) {
+  position:absolute; inset:0 0 auto; height:56px; padding:6px 10px; display:flex;
+  align-items:center; gap:4px; z-index:8; border-bottom:1px solid var(--line); background:var(--panel);
+}
+.app .phone-drawing .sketch-controls {
+  inset:auto 0 0; border-bottom:none; border-top:1px solid var(--line); height:60px; justify-content:space-evenly;
+}
+.app .phone-drawing button { height:44px; min-width:44px; color:var(--text); }
+.app .phone-drawing .sketch-controls > button { flex:1; max-width:66px; padding:0; }
+.app .phone-drawing .sketch-controls > button:is([aria-pressed=true],[aria-expanded=true]) {
+  background:var(--accent-soft); color:var(--accent); box-shadow:none;
+}
+.app .phone-drawing .sketch-controls > button svg { height:20px; width:20px; }
+.app .phone-drawing .sketch-head .return-write {
+  margin-left:auto; padding-inline:18px; font-size:15px; color:var(--panel); background:var(--accent);
+}
+.app .phone-drawing .rule { display:none; }
+.app .phone-drawing .drawing-palette {
+  inset:auto 8px 68px auto; width:fit-content; max-width:calc(100% - 16px); margin:0;
+  flex-wrap:wrap; z-index:9; max-height:calc(100dvh - 136px); overflow-y:auto;
+}
+.app .phone-drawing .more-options .phone-advanced { display:flex; }
+.app .phone-drawing .stroke-palette { display:grid; grid-template-columns:repeat(6,1fr); }
+.app .phone-drawing .stroke-palette button:nth-last-child(-n+3) { grid-column:span 2; }
+.app .drawing-editor:has(.phone-drawing) .sketch-zoom { bottom:72px; }
+.app .drawing-editor:has(.phone-drawing) .sketch-zoom button { width:44px; height:44px; }
+
+.prose::highlight(inkwrite-passage) { background-color:rgba(116,143,240,.32); }
+[data-ink-phone] .desk[data-theme=Light], [data-ink-phone] [data-theme=Light] .editor {
+  --accent:#2b2f8f; --accent-soft:#e9eaff;
+}
+[data-ink-phone] .cloud-library .new-file { background:#2b2f8f; color:white; }
+[data-ink-phone] .desk .topbar :is(.mobile-outline,.appearance-toggle) { display:none; }
+[data-ink-phone] .desk .topbar .appearance { width:0; }
+[data-ink-phone] .menu-list .compact-actions { display:contents; }
+[data-ink-phone] .menu-list .compact-actions [role=menuitem] { min-height:44px; }
+[data-ink-phone] .slash-menu kbd { display:none; }
+[data-ink-phone] .slash-menu button { min-height:44px; }
+[data-ink-phone] .desk .desk-chat :is(.send,.bare-icon,.context-chip) { min-height:44px; min-width:44px; }
+[data-ink-phone] .desk .table-tools button { min-height:44px; }
+[data-ink-phone] .app .html-editor [title="Back to writing"] { display:none; }
+[data-ink-phone] .app :is(.math-editor,.html-editor) textarea { resize:none; }
+[data-ink-phone] .app .prose ul[data-type=taskList] li > label {
+  width:40px; min-height:40px; margin:-4px -10px -4px -12px; flex:none; display:grid; place-items:center;
+}
+[data-ink-phone] .app .prose ul[data-type=taskList] input { width:20px; height:20px; margin:0; }
+[data-ink-phone] .app .prose ul[data-type=taskList] label span { display:none; }
+[data-ink-phone] .desk-main .review-slot { order:5; flex:none; }
+[data-ink-phone] .desk .review-bar { gap:4px; font-size:13px; margin-block:6px; }
+[data-ink-phone] .desk .review-bar button { min-height:44px; min-width:44px; }
+[data-ink-phone] .desk .review-bar .phone-label { display:inline; }
+[data-ink-phone] .desk .review-bar :is(.mobile-refine,.review-compare) svg { display:none; }
+[data-ink-phone] .desk .review-actions { gap:6px; }
+[data-ink-phone] .desk .review-actions button:last-child { padding-inline:12px; }
+[data-ink-phone] .app .writing-area .format-panel .format-row button { min-height:44px; min-width:36px; }
+[data-ink-phone] .app .writing-area .format-panel .format-row span { min-width:0; }
+[data-ink-phone] .app .writing-area .format-panel .format-row i { width:22px; height:22px; }
+
+[data-ink-phone] .menu-list { transition-duration:90ms; }
+[data-ink-phone] .appearance-row input[type=range] { height:44px; }
+[data-ink-phone] .appearance-row input[type=range]::-webkit-slider-thumb { width:20px; height:20px; }
+[data-ink-phone] .appearance-options button { min-height:40px; }
+[data-ink-phone] .app .prose .ai-target { background:#1fb8791a; padding-block:4px; }
+@supports not (color:light-dark(black, white)) {
+  .app .prose .find-hit { background:#f3bf474a; }
+  .app .prose .find-hit.current { background:#f3bf477d; box-shadow:0 0 0 2px #f3bf477d; }
+  .app [data-wavmo-ink=Blue] { color:var(--tone-Blue,#2454b8); }
+  .app :is([data-swatch=Blue],[data-shade=Blue]) { background:var(--tone-Blue,#2454b8); }
+  .app [data-wavmo-ink=Green] { color:var(--tone-Green,#177454); }
+  .app :is([data-swatch=Green],[data-shade=Green]) { background:var(--tone-Green,#177454); }
+  .app [data-wavmo-ink=Gold] { color:var(--tone-Gold,#925508); }
+  .app :is([data-swatch=Gold],[data-shade=Gold]) { background:var(--tone-Gold,#925508); }
+  .app [data-wavmo-ink=Red] { color:var(--tone-Red,#b52840); }
+  .app :is([data-swatch=Red],[data-shade=Red]) { background:var(--tone-Red,#b52840); }
+  .app [data-wavmo-ink=Violet] { color:var(--tone-Violet,#7041ac); }
+  .app :is([data-swatch=Violet],[data-shade=Violet]) { background:var(--tone-Violet,#7041ac); }
+  .app [data-wavmo-ink=Gray] { color:var(--tone-Gray,#63676e); }
+  .app :is([data-swatch=Gray],[data-shade=Gray]) { background:var(--tone-Gray,#63676e); }
+  .app [data-wavmo-highlight=Yellow] { background:var(--tone-Yellow,#ffeb99); }
+  .app :is([data-swatch=Yellow],[data-shade=Yellow]) { background:var(--tone-Yellow,#ffeb99); }
+  .app [data-wavmo-highlight=Mint] { background:var(--tone-Mint,#bcebd5); }
+  .app :is([data-swatch=Mint],[data-shade=Mint]) { background:var(--tone-Mint,#bcebd5); }
+  .app [data-wavmo-highlight=Peach] { background:var(--tone-Peach,#ffd5ad); }
+  .app :is([data-swatch=Peach],[data-shade=Peach]) { background:var(--tone-Peach,#ffd5ad); }
+  .app [data-wavmo-highlight=Rose] { background:var(--tone-Rose,#ffcbd7); }
+  .app :is([data-swatch=Rose],[data-shade=Rose]) { background:var(--tone-Rose,#ffcbd7); }
+  .app [data-wavmo-highlight=Lilac] { background:var(--tone-Lilac,#e3d5ff); }
+  .app :is([data-swatch=Lilac],[data-shade=Lilac]) { background:var(--tone-Lilac,#e3d5ff); }
+  .app [data-wavmo-highlight=Sky] { background:var(--tone-Sky,#c9e6ff); }
+  .app :is([data-swatch=Sky],[data-shade=Sky]) { background:var(--tone-Sky,#c9e6ff); }
+  .app[data-theme=Dark] {
+    --tone-Blue:#9bbcff;
+    --tone-Green:#80dfb6;
+    --tone-Gold:#ffc87c;
+    --tone-Red:#ffa6ac;
+    --tone-Violet:#ccaaff;
+    --tone-Gray:#b4b9c3;
+    --tone-Yellow:#655222;
+    --tone-Mint:#265142;
+    --tone-Peach:#633c26;
+    --tone-Rose:#683146;
+    --tone-Lilac:#53376c;
+    --tone-Sky:#264664;
+  }
+}
+[data-ink-phone] .appearance-panel .appearance-row button[title="Reset appearance"] { width:44px; height:44px; align-items:center; justify-content:center; }
+[data-ink-phone] .desk-chat .omit-passage { min-height:44px; padding:0 8px; color:var(--accent); }
+[data-ink-phone] .prose .drawing-actions { top:-8px; }
+[data-ink-phone] .prose .drawing-actions button { height:44px; padding-inline:14px; }
+[data-ink-phone] .prose .drawing-grip { min-height:44px; padding-inline:8px; }
+.app .phone-drawing .sketch-head button:disabled { opacity:.32; }
+.app .phone-drawing .sketch-controls { padding-inline:6px; gap:0; }
+.app .phone-drawing .more-options .more-eraser { display:none; }
+@media(max-width:319px) {
+  .app .phone-drawing .sketch-controls .pick-eraser { display:none; }
+  .app .phone-drawing .more-options .more-eraser { display:flex; }
+}

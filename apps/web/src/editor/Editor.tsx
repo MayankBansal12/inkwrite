@@ -135,6 +135,7 @@ type Props = { jump?:React.MutableRefObject<string>; ask?:()=>void; resumeAt?: R
   search: boolean; closeSearch: () => void; find: () => void;
   /** Block titles the / menu lists first when nothing is typed. Defaults to the app's own order. */
   slashFirst?: string[];
+  phoneTools?: (editor: TiptapEditor) => React.ReactNode;
   collaboration?: {
     extensions: import("@tiptap/core").AnyExtension[];
     readOnly: boolean;
@@ -142,12 +143,16 @@ type Props = { jump?:React.MutableRefObject<string>; ask?:()=>void; resumeAt?: R
   };
 };
 
-export function Editor({ jump, ask, resumeAt, instance, pinned, initial, onChange, active, showSample, outline, closeOutline, search, closeSearch, find, focus, slashFirst, collaboration }: Props) {
+export function Editor({ phoneTools, jump, ask, resumeAt, instance, pinned, initial, onChange, active, showSample, outline, closeOutline, search, closeSearch, find, focus, slashFirst, collaboration }: Props) {
+  // On a phone, opening an existing page starts in reading position. A
+  // brand-new page still puts the keyboard under the writer’s thumb.
+  const readFirst = !!phoneTools && !(initial.content?.length === 1 &&
+    initial.content[0].type === "paragraph" && !initial.content[0].content?.length);
   const editor = useEditor({
     editable: !collaboration?.readOnly,
     extensions: collaboration ? [...extensions, ...collaboration.extensions] : slashFirst ? extensions.map(extension => extension === SlashCommand ? SlashCommand.configure({ first: slashFirst }) : extension) : extensions,
     content: initial,
-    immediatelyRender: false,
+    immediatelyRender: !!phoneTools && typeof document !== "undefined" && document.documentElement.hasAttribute("data-ink-local"),
     onSelectionUpdate: ({editor}) => {
       // Native arrow navigation uses scroll-padding. Some browsers and
       // programmatic selections can still leave the caret under the header.
@@ -166,7 +171,7 @@ export function Editor({ jump, ask, resumeAt, instance, pinned, initial, onChang
         if (listing instanceof HTMLPreElement) revealCodeColumn(editor, listing);
       });
     },
-    autofocus: collaboration?.readOnly || jump?.current || resumeAt || !active ? false : "end",
+    autofocus: readFirst || collaboration?.readOnly || jump?.current || resumeAt || !active ? false : "end",
     onUpdate: ({ editor, transaction, appendedTransactions }) => {
       // Moving away from provisional formatting must not create a revision.
       if (!transaction.docChanged && appendedTransactions.some(tr => tr.getMeta("discardCaption"))) return;
@@ -184,12 +189,19 @@ export function Editor({ jump, ask, resumeAt, instance, pinned, initial, onChang
       });
     },
     editorProps: {
-      attributes: { class: "prose", spellcheck: "true" },
+      attributes: { class: "prose", spellcheck: "true", "data-handheld": String(!!phoneTools) },
       scrollThreshold: { top:18, bottom:42, left:0, right:0 },
       scrollMargin: { top:42, bottom:80, left:0, right:0 },
       // A null parser result delegates ordinary text to ProseMirror.
       clipboardTextParser:(text,context,plain)=>(plain?null:spreadsheet(text,context)??markdownPaste(text,context)) as import("@tiptap/pm/model").Slice,
       handleKeyDown(view, event) {
+        // Native selectionchange may arrive after the next keystroke in
+        // Chromium. Commit a jump out of a code block in the same event.
+        if (event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey &&
+            !event.isComposing && event.key === "Home" && view.state.selection.$head.parent.type.name === "codeBlock") {
+          view.dispatch(view.state.tr.setSelection(TextSelection.atStart(view.state.doc)).scrollIntoView());
+          return true;
+        }
         if ((event.ctrlKey || event.metaKey) && ["b","i","u"].includes(event.key.toLowerCase())) startCaption(view, true);
         return false;
       },
@@ -208,17 +220,21 @@ export function Editor({ jump, ask, resumeAt, instance, pinned, initial, onChang
     return () => { instance.current = null; collaboration?.ready(null); };
   }, [instance, editor]);
 
+  // On cold launch the editor mounts behind the library with no scroll
+  // range. Apply each bookmark once, when the pane is actually visible.
+  const restored = useRef<ReadingPosition | undefined>(undefined);
   useLayoutEffect(() => {
-    if (!resumeAt || !editor) return;
+    if (!active || !resumeAt || !editor || restored.current === resumeAt) return;
     const restore = () => {
       if (editor.isDestroyed) return;
       const pane = editor.view.dom.closest(".write-pane");
-      if (!pane) return;
+      if (!pane?.clientHeight) return;
+      restored.current = resumeAt;
       editor.commands.setTextSelection(matchingPosition(editor.state.doc, resumeAt));
       pane.scrollTop = resumeAt.scroll;
       // A deliberately scrolled reading position has no visible caret.
-      if (("head" in resumeAt && resumeAt.y == null) || !pane.clientHeight) return;
-      editor.view.focus();
+      if ("head" in resumeAt && resumeAt.y == null) return;
+      if (!readFirst) editor.view.focus();
       placeLine(editor, pane, resumeAt.y);
     };
     restore();
@@ -235,7 +251,7 @@ export function Editor({ jump, ask, resumeAt, instance, pinned, initial, onChang
       window.removeEventListener("pointerdown", cancel, true);
       window.removeEventListener("keydown", cancel, true);
     };
-  }, [editor, resumeAt]);
+  }, [active, editor, resumeAt]);
 
   // A soft keyboard may shrink just the visual viewport. Follow the caret
   // only when the line was visible before the resize.
@@ -298,7 +314,7 @@ export function Editor({ jump, ask, resumeAt, instance, pinned, initial, onChang
   // Returning from the library puts the cursor back where it was.
   const wasActive = useRef(active);
   useEffect(() => {
-    if (active && !wasActive.current) editor?.view.focus();
+    if (active && !wasActive.current && (!phoneTools || editor?.isEmpty)) editor?.view.focus();
     wasActive.current = active;
   }, [active, editor]);
 
@@ -332,7 +348,7 @@ export function Editor({ jump, ask, resumeAt, instance, pinned, initial, onChang
     // Let mounting, tab focus and bookmark restoration complete first.
     const frame=requestAnimationFrame(()=>{
       jump.current="";
-      if(!editor.isDestroyed) revealMatch(editor,query);
+      if(!editor.isDestroyed) revealMatch(editor,query,!phoneTools);
     });
     return ()=>cancelAnimationFrame(frame);
   },[active,editor,jump]);
@@ -349,7 +365,7 @@ export function Editor({ jump, ask, resumeAt, instance, pinned, initial, onChang
     ]);
     editor.view.focus();
   };
-  return (<div className="writing-area" hidden={!active}>
+  return (<div className="writing-area" data-phone={!!phoneTools} hidden={!active}>
     {active && outline && <Outline editor={editor} close={closeOutline} find={find} />}
     <div className="writing-column">
       {active && search && <Find editor={editor} close={closeSearch} />}
@@ -377,6 +393,7 @@ export function Editor({ jump, ask, resumeAt, instance, pinned, initial, onChang
           </div>
         </div>
       </main>
+      {active && !search && !focus && !outline && !pinned && !collaboration?.readOnly && phoneTools?.(editor)}
       {active && focus && <div className="focus-count"><WordCount editor={editor}/></div>}
     </div>
   </div>);
@@ -450,8 +467,11 @@ function SelectionMenu({ ask, editor, pinned }: { ask?:()=>void; editor: TiptapE
       const preferAbove = above >= minY && above <= maxY;
       const canFloat = !pinned && (preferAbove || (below <= maxY && below >= minY));
       const edge = line.top - top > bottom - line.bottom;
-      const useTop = pinned ? bounds.width >= 680 : canFloat ? !preferAbove : edge;
-      const y = canFloat ? (preferAbove ? above : below) : useTop ? minY : maxY;
+      // Android paints its own copy menu and draggable handles around the
+      // selected words. Keep formatting beside the keyboard instead.
+      const phone = !!pane.closest('[data-phone="true"]') && !pinned;
+      const useTop = phone ? false : pinned ? bounds.width >= 680 : canFloat ? !preferAbove : edge;
+      const y = phone ? maxY + 8 : canFloat ? (preferAbove ? above : below) : useTop ? minY : maxY;
       const mid = pinned || first.bottom < last.top ? bounds.left + bounds.width/2 : (first.left + last.right)/2;
       const half = bubble.offsetWidth/2 + 6;
       const x = Math.min(bounds.right - half, Math.max(bounds.left + half,mid));
@@ -471,10 +491,11 @@ function SelectionMenu({ ask, editor, pinned }: { ask?:()=>void; editor: TiptapE
     // when the writer actually edits, selects, or opens a taller tool.
     let revealFrame = 0;
     const reveal = () => {
-      if (!pinned) return;
+      const phone = !!pane.closest('[data-phone="true"]');
+      if (!pinned && !phone) return;
       cancelAnimationFrame(revealFrame);
       revealFrame = requestAnimationFrame(() => {
-        const tools = pane.querySelector<HTMLElement>(".docked");
+        const tools = pane.querySelector<HTMLElement>(pinned ? ".docked" : ".bubble");
         if (editor.isDestroyed || !tools || getComputedStyle(tools).visibility==="hidden") return;
         const box = tools.getBoundingClientRect();
         const line = editor.view.coordsAtPos(editor.state.selection.head);
@@ -483,7 +504,7 @@ function SelectionMenu({ ask, editor, pinned }: { ask?:()=>void; editor: TiptapE
         if (tools.classList.contains("near-bottom")) {
           pane.scrollTop += Math.min(0, line.top - box.bottom - 12);
         } else {
-          pane.scrollTop += Math.max(0, line.bottom - box.top + 12);
+          pane.scrollTop += Math.max(0, line.bottom - box.top + (phone ? 32 : 12));
         }
       });
     };
@@ -592,10 +613,12 @@ function SelectionMenu({ ask, editor, pinned }: { ask?:()=>void; editor: TiptapE
   const controls = (
     <>
       {linking !== null ? (
+        <>
         <input
           autoFocus
           ref={linkInput}
           className="bubble-input"
+          aria-label="Link address" enterKeyHint="done"
           placeholder="Paste a link…"
           value={linking}
           onChange={(e) => setLinking(e.target.value)}
@@ -611,6 +634,9 @@ function SelectionMenu({ ask, editor, pinned }: { ask?:()=>void; editor: TiptapE
             }
           }}
         />
+        <button type="button" className="apply-link" disabled={!linking.trim() && !active.link}
+          onMouseDown={event=>event.preventDefault()} onClick={saveLink}>{!linking.trim() && active.link ? "Remove" : "Apply"}</button>
+        </>
       ) : !pinned && active.empty && active.link ? (
         <>
           <a className="bubble-url" href={safeUrl(active.link)} target="_blank" rel="noopener noreferrer">

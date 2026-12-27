@@ -7,6 +7,7 @@ import { useQuery, useMutation, useConvexConnectionState } from "convex/react";
 import { sendableSteps, getVersion } from "prosemirror-collab";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Menu } from "@base-ui/react/menu";
+import { editingBlock } from "@/editor/blocks/shared";
 import { imageUpload } from "@/editor/blocks/image";
 import { summarize } from "@/editor/store";
 import { Activity } from "./Activity";
@@ -30,6 +31,7 @@ import {
 import type { Editor as Tiptap, JSONContent, AnyExtension } from "@tiptap/core";
 import { api } from "../../convex/_generated/api";
 import { Editor } from "@/editor/Editor";
+import { PhoneTools } from "@/editor/PhoneTools";
 import { Chat } from "@/editor/Chat";
 import { Appearance, useAppearance } from "@/editor/Appearance";
 import { Ink } from "@/components/Ink";
@@ -130,6 +132,7 @@ function Writing({
   const rename = useMutation(api.documents.rename);
   const [editor, ready] = useState<Tiptap | null>(null);
   const instance = useRef<Tiptap | null>(null);
+  const [blockOpen, setBlockOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [doc, setDoc] = useState(initial);
   const [sharing, showShare] = useState(false);
@@ -137,6 +140,7 @@ function Writing({
   const [format, setFormat] = useState(false);
   const [outline, setOutline] = useState(false);
   const [search, setSearch] = useState(false);
+  const [minimized, minimize] = useState(false);
   const [chat, setChat] = useState(false);
   const [ask, setAsk] = useState(0);
   const [image, setImage] = useState<AttachedImage>();
@@ -180,9 +184,17 @@ function Writing({
       window.removeEventListener("inkwrite:notice", notice);
     };
   }, [editor, readOnly, file.id, upload]);
+  // Acknowledgements advance the server clock without changing the local
+  // manuscript. Keep review identity tied to the immutable document instead.
+  const identities = useRef(new WeakMap<object, string>());
   const version = () => {
     if (!editor) return "loading";
-    return String(getVersion(editor.state)) + "+" + (sendableSteps(editor.state)?.steps.length ?? 0);
+    const { doc } = editor.state;
+    const known = identities.current.get(doc);
+    if (known) return known;
+    const id = sendableSteps(editor.state) ? crypto.randomUUID() : getVersion(editor.state) + "+0";
+    identities.current.set(doc, id);
+    return id;
   };
   useEffect(() => installPrint(() => instance.current), []);
   useEffect(() => {
@@ -196,6 +208,9 @@ function Writing({
   useEffect(() => {
     if (!editor || readOnly) return;
     const status = () => setPending(!!sendableSteps(editor.state));
+    const activity = () => setBlockOpen(editingBlock(editor));
+    window.addEventListener("inkwrite:block", activity);
+    activity();
     editor.on("transaction", status);
     status();
     const find = (e: KeyboardEvent) => {
@@ -206,6 +221,7 @@ function Writing({
     };
     window.addEventListener("keydown", find);
     return () => {
+      window.removeEventListener("inkwrite:block", activity);
       editor.off("transaction", status);
       window.removeEventListener("keydown", find);
     };
@@ -218,13 +234,14 @@ function Writing({
         ? file.permission === "viewer"
           ? "View only"
           : "Comment only"
-        : pending || uploading || !editor
+        : blockOpen ? "Editing block…" : pending || uploading || !editor
           ? "Saving…"
           : "Saved";
+  const phone = / InkwriteAndroid\//.test(navigator.userAgent);
   const resume = () => editor?.commands.focus();
   return (
     <div
-      className="app desk mode-write cloud-desk"
+      className="app desk mode-write cloud-desk" data-phone={phone}
       style={appearance.style}
       data-theme={appearance.prefs.theme}
       data-viewing={readOnly}
@@ -236,8 +253,16 @@ function Writing({
               className="brand"
               href={file.space ? "/docs?space=" + file.space : "/docs"}
               aria-label="All documents"
+              onClick={(event) => {
+                if (!editor || readOnly) return;
+                if (editingBlock(editor)) {
+                  event.preventDefault();
+                  notify("Finish editing this block before leaving.");
+                } else if ((uploading || sendableSteps(editor.state)) &&
+                    !window.confirm("Changes are still syncing. Leave this document?")) event.preventDefault();
+              }}
             >
-              <ArrowLeft size={18} />
+              <ArrowLeft size={phone ? 22 : 18} />
             </a>
             <div className="title-slot">
               {renaming ? (
@@ -272,7 +297,9 @@ function Writing({
                   disabled={readOnly}
                   onClick={() => setRename(true)}
                 >
-                  {title}
+                  {phone ? <><strong>{title}</strong><small role="status" title={state}>
+                    {state === "Saved" ? "Saved to cloud" : state.startsWith("Offline") ? "Offline" : state}
+                  </small></> : title}
                 </button>
               )}
             </div>
@@ -298,6 +325,9 @@ function Writing({
               <Menu.Portal>
                 <Menu.Positioner sideOffset={8} className="file-position">
                   <Menu.Popup className="menu-list" data-theme={appearance.prefs.theme}>
+                    {phone && file.permission === "owner" && <Menu.Item onClick={()=>showShare(true)}>
+                      <Share2 size={16}/>Share
+                    </Menu.Item>}
                     {file.permission !== "commenter" && (
                       <Menu.Item onClick={() => setActivity("Comments")}>
                         <MessageSquare size={16} />
@@ -322,10 +352,18 @@ function Writing({
                         Find and replace
                       </Menu.Item>
                     )}
+                    {phone && <Menu.Item onClick={() => requestAnimationFrame(() =>
+                      document.querySelector<HTMLButtonElement>(".appearance-toggle")?.click())}>Page settings</Menu.Item>}
                     <Menu.Item onClick={() => window.print()}>
                       <Printer size={16} />
                       Print / Save as PDF
                     </Menu.Item>
+                    {phone && <>
+                      <Menu.Separator className="menu-divider" />
+                      <Menu.Item onClick={() => window.prompt("inkwrite-open-link")}>Open document link</Menu.Item>
+                      <Menu.Item onClick={() => window.prompt("inkwrite-reload")}>Reload</Menu.Item>
+                      <Menu.Item onClick={() => window.prompt("inkwrite-device")}>On this device</Menu.Item>
+                    </>}
                   </Menu.Popup>
                 </Menu.Positioner>
               </Menu.Portal>
@@ -353,10 +391,10 @@ function Writing({
                 </span>
               ))}
             </div>
-            {!readOnly && !chat && (
-              <button className="cloud-button" aria-label="Ask Ink" onClick={() => setChat(true)}>
+            {!readOnly && (!chat || minimized) && (
+              <button className="cloud-button" aria-label="Ask Ink" onClick={() => { minimize(false); setChat(true); }}>
                 <Ink size={18} />
-                Ask Ink
+                {!phone && "Ask Ink"}
               </button>
             )}
             {file.permission === "commenter" && (
@@ -365,7 +403,7 @@ function Writing({
                 Comment
               </button>
             )}
-            {file.permission === "owner" && (
+            {!phone && file.permission === "owner" && (
               <button
                 className="cloud-button share-document"
                 aria-label="Share"
@@ -412,6 +450,9 @@ function Writing({
         )}
         <div className="review-slot" ref={slot} />
         <Editor
+          phoneTools={(!chat || minimized) && phone
+            ? editor => <PhoneTools editor={editor} />
+            : undefined}
           initial={doc}
           collaboration={collaboration}
           instance={instance}
@@ -419,6 +460,7 @@ function Writing({
           active
           onChange={setDoc}
           ask={() => {
+            minimize(false);
             setChat(true);
             setAsk((n) => n + 1);
           }}
@@ -444,7 +486,8 @@ function Writing({
           title={title}
           instance={instance}
           doc={doc}
-          close={() => setChat(false)}
+          minimized={minimized} minimize={() => minimize(true)}
+          close={() => { minimize(false); setChat(false); }}
           library={false}
           focusInput
           notify={notify}

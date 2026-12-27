@@ -1,3 +1,4 @@
+import { leaveSheet } from "./phoneMotion";
 import { Ink } from "@/components/Ink";
 import limits from "../../../../packages/config/assistant.json";
 import Markdown from "react-markdown";
@@ -7,6 +8,7 @@ import { createPortal } from "react-dom";
 import { proposedText, rebaseProposal, decide, fingerprint, isBlank, SavedDiff, prepareProposal, prepareReview, ReviewBar, spansFor, type Source, type Proposal, type Review } from "./Review";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Editor, JSONContent } from "@tiptap/react";
+import { closeHistory } from "@tiptap/pm/history";
 import { Table2, ArrowUp, ArrowUpRight, Check, Copy, FileText, WandSparkles, ChevronDown, ListTree, Lightbulb, Workflow, PenLine, Eye, Quote, Square, X, BookOpen, History, MapPin, RotateCcw, TextCursorInput } from "lucide-react";
 import { docKey, load, saveChat } from "./store";
 import { countWords } from "./Outline";
@@ -116,13 +118,13 @@ function readThrough(editor:Editor|null) {
   });
   return found;
 }
-type Props = { image?:AttachedImage; setImage:(value?:AttachedImage)=>void; version:()=>string; reviewSlot:React.RefObject<HTMLDivElement|null>; ask:number; fileId:string; title:string; instance:React.RefObject<Editor|null>; doc:JSONContent; close:()=>void; library:boolean; focusInput:boolean; notify:(message:string)=>void };
+type Props = { minimized?:boolean; minimize?:()=>void; image?:AttachedImage; setImage:(value?:AttachedImage)=>void; version:()=>string; reviewSlot:React.RefObject<HTMLDivElement|null>; ask:number; fileId:string; title:string; instance:React.RefObject<Editor|null>; doc:JSONContent; close:()=>void; library:boolean; focusInput:boolean; notify:(message:string)=>void };
 
 type ActiveReview=Review & {
   turn:number; applied:boolean; authorizedScope?:string;
   decision?:{previous:ActiveReview; turn:Turn; index:number; accepted:boolean; target?:Attachment};
 };
-export function Chat({image,setImage,version,reviewSlot,ask,fileId,title,instance,doc,close,library,focusInput,notify}:Props) {
+export function Chat({minimized=false,minimize,image,setImage,version,reviewSlot,ask,fileId,title,instance,doc,close,library,focusInput,notify}:Props) {
   const key = docKey(fileId,"chat");
   const [thread,setThread] = useState<Thread>();
   const [review,showReview] = useState<ActiveReview>();
@@ -136,7 +138,7 @@ export function Chat({image,setImage,version,reviewSlot,ask,fileId,title,instanc
   const [mobileChat,openMobile]=useState(false);
   const [progress,report]=useState("");
   const [pending,wait] = useState<Turn>();
-  const [error,fail] = useState("");
+  const [error,fail] = useState<React.ReactNode>("");
   const [conflict,setConflict]=useState(false);
   const revision=useRef<string|undefined>(undefined);
   const [saveError,warn] = useState(false);
@@ -210,6 +212,14 @@ export function Chat({image,setImage,version,reviewSlot,ask,fileId,title,instanc
   const end = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
   const active = useRef<AbortController|null>(null);
+  const background = useRef(false);
+  useLayoutEffect(() => { background.current = minimized; }, [minimized]);
+  function dismiss() {
+    if (pending && !review && minimize && matchMedia("(max-width:900px)").matches) {
+      background.current = true;
+      minimize();
+    } else leaveSheet(panel.current, close);
+  }
   useEffect(()=>{
     let mounted = true;
     load<Thread>(key).then(saved=>{
@@ -252,15 +262,21 @@ export function Chat({image,setImage,version,reviewSlot,ask,fileId,title,instanc
     const explicit=lastAsk.current!==ask;
     lastAsk.current=ask;
     initial.current=false;
-    if(snapshot.text && (explicit || (!thread.draft && !thread.context))) {
+    // Keep an unfinished prompt attached to its explicit selection. A fresh
+    // phone conversation should not inherit a passage that no longer exists.
+    const outdated = document.documentElement.hasAttribute("data-ink-phone") &&
+      !thread.draft && thread.context?.passage && !thread.context.generated &&
+      !thread.context.cursor && thread.context.source?.version !== version();
+    if(snapshot.text && (explicit || (!thread.draft && !thread.context) || outdated)) {
       persist({...thread,context:{label:"Selected text",passage:true,...snapshot}});
     }
+    else if(outdated) persist({...thread,context:undefined});
     if(explicit) input.current?.focus({preventScroll:true});
   },[thread,ask,instance,pending]);
   const ready = !!thread;
   useEffect(()=>{
-    if (ready && focusInput) input.current?.focus({preventScroll:true});
-  },[ready,focusInput]);
+    if (!minimized && ready && focusInput) input.current?.focus({preventScroll:true});
+  },[ready,focusInput,minimized]);
   useLayoutEffect(()=>{
     const el = panel.current!;
     const desk = el.parentElement!;
@@ -268,7 +284,7 @@ export function Chat({image,setImage,version,reviewSlot,ask,fileId,title,instanc
     const viewport = visualViewport;
     const size = () => {
       const main = desk.querySelectorAll<HTMLElement>(".library,.desk-main");
-      main.forEach(node => node.inert = mobile.matches && (!review || mobileChat));
+      main.forEach(node => node.inert = !minimized && mobile.matches && (!review || mobileChat));
       if (mobile.matches && viewport) {
         el.style.top = viewport.offsetTop + 8 + "px";
         el.style.height = viewport.height - 16 + "px";
@@ -287,18 +303,19 @@ export function Chat({image,setImage,version,reviewSlot,ask,fileId,title,instanc
       viewport?.removeEventListener("resize",size);
       viewport?.removeEventListener("scroll",size);
     };
-  },[library,review,mobileChat]);
+  },[library,review,mobileChat,minimized]);
   useEffect(()=>{
+    if (minimized) return;
     const esc = (e:KeyboardEvent) => {
       if (e.key==="Escape" && !e.defaultPrevented && !e.isComposing &&
           !(e.target as Element).closest?.('[role="menu"],dialog') &&
           (matchMedia("(max-width:900px)").matches || (e.target as Element).closest?.(".desk-chat"))) {
-        e.preventDefault(); if(options) openOptions(undefined); else if(mobileChat && review) backToReview(); else close();
+        e.preventDefault(); if(options) openOptions(undefined); else if(mobileChat && review) backToReview(); else dismiss();
       }
     };
     window.addEventListener("keydown",esc);
     return ()=>window.removeEventListener("keydown",esc);
-  },[close,options,mobileChat,review]);
+  },[close,options,mobileChat,review,minimized,pending,minimize]);
 
   function persist(next:Thread) {
     setOffer(false);
@@ -700,31 +717,43 @@ export function Chat({image,setImage,version,reviewSlot,ask,fileId,title,instanc
     fail("");
     focusMessage();
   }
-  function submit() {
+  const changedPassage = "The selected text changed.";
+  function submit(withoutPassage = false) {
     const text=thread?.draft.trim();
-    if(capturing) return;
-    if(text && !visual && !attachment && !review && !starter &&
+    if(capturing || !thread || pending) return;
+    if(withoutPassage) {
+      if(!stale || !attachment?.passage || attachment.cursor || review) return;
+      persist({...thread,context:undefined});
+      fail("");
+    }
+    if(text && !visual && (!attachment || withoutPassage) && !review && !starter &&
         documentText.text.trim() && !thread?.skipDocument) {
       setOffer(true);
       fail("");
       return;
     }
-    void send();
+    void send(undefined,false,withoutPassage ? null : undefined);
   }
-  const send = async (shortcut?:string,regenerate=false,chosen?:Attachment,label?:string) => {
+  // null explicitly removes the old passage, even before React renders the
+  // cleared attachment. undefined keeps the current attachment as usual.
+  const send = async (shortcut?:string,regenerate=false,chosen?:Attachment|null,label?:string) => {
     setOffer(false);
     const typed=thread?.draft.trim();
     const prompt=shortcut ?? (typed && (starter?.[2]??"")+typed);
     const editor=instance.current;
     if (capturing || !thread || !prompt || active.current || !editor || editor.isDestroyed) return;
     // Consent is a local choice, independent of a successful model call.
-    if(offer) persist({...thread,context:chosen,skipDocument:!chosen});
+    if(offer) persist({...thread,context:chosen??undefined,skipDocument:!chosen});
     if(detached) return fail("Reattach the original text to refine this suggestion.");
-    if(stale && !review) return fail(attachment?.cursor ?
-      "The draft changed. Choose your cursor again before continuing." :
-      "The draft changed. Reattach the text or remove it before sending.");
+    if(stale && !review && chosen!==null) {
+      if(attachment?.cursor) return fail("The draft changed. Choose your cursor again before continuing.");
+      if(!shortcut && attachment?.passage && !attachment.generated && document.documentElement.hasAttribute("data-ink-phone"))
+        return fail(changedPassage);
+      return fail("The draft changed. Reattach the text or remove it before sending.");
+    }
     const snapshot=editor.state.doc;
-    const target=review?proposalContext(editor,review.proposal):chosen??attachment;
+    const context=chosen===null?undefined:chosen??attachment;
+    const target=review?proposalContext(editor,review.proposal):context;
     const source=review?.proposal.source ?? target?.source ?? {version:version(),from:0,to:snapshot.content.size};
     const blank=isBlank(snapshot);
     const cursor=target?.cursor ?? (review?.proposal.insert?{before:"",after:""}:undefined);
@@ -755,6 +784,8 @@ export function Chat({image,setImage,version,reviewSlot,ask,fileId,title,instanc
     if(editable.length>limits.maxSpans || bytes(body)>limits.maxRequestBytes)
       return fail("This request exceeds the writing limit. Select a shorter passage or remove the reference. Nothing was sent.");
     const controller = new AbortController();
+    // A fast reply must not merge subsequent typing with the text just sent.
+    editor.view.dispatch(closeHistory(editor.state.tr));
     active.current=controller;
     const turn:Turn = {prompt,displayPrompt:label ?? (!shortcut && starter ? typed : undefined),reply:"",scope,originScope:scope};
     const retry=shortcut?"Try again.":"Your prompt is saved. Try again.";
@@ -776,6 +807,10 @@ export function Chat({image,setImage,version,reviewSlot,ask,fileId,title,instanc
       });
       if (controller.signal.aborted) return;
       if (!response.ok) {
+        if (response.status===401) {
+          fail(<>Please <a href="/docs">sign in to the workspace</a>, then return here and send your prompt again.</>);
+          return;
+        }
         fail(response.status===400 || response.status===413 ? "Try a shorter prompt or attach a smaller passage." :
           response.status===429 || response.status===502 ? "Couldn’t complete that request. "+retry :
           shortcut?"AI is offline. Try again later.":"AI is offline. Your prompt is saved here.");
@@ -785,7 +820,6 @@ export function Chat({image,setImage,version,reviewSlot,ask,fileId,title,instanc
       if (controller.signal.aborted) return;
       const completed:Turn={...turn,visualNotice:notice,kind:result.kind};
       let next:Review|undefined;
-      const context=chosen??attachment;
       if(result.kind==="proposal" || result.kind==="edit" || result.kind==="proofread" || result.kind==="draft" || result.kind==="insert") {
         if(readOnly) return fail("The assistant suggested changes when you asked for feedback. Try again for a review.");
         report("Preparing changes…");
@@ -827,7 +861,7 @@ export function Chat({image,setImage,version,reviewSlot,ask,fileId,title,instanc
         const unchanged=current===snapshot && version()===source.version;
         // Opening review makes the editor read-only. Never interrupt someone
         // typing, including the interval after focus but before the first key.
-        if(unchanged && !editor.view.hasFocus()) next=checked;
+        if(unchanged && !background.current && !editor.view.hasFocus()) next=checked;
         else if(unchanged || rebaseProposal(checked,current,version()))
           deferred.current={doc:snapshot,proposal:checked.proposal};
         else completed.outcome="Draft changed";
@@ -861,7 +895,8 @@ export function Chat({image,setImage,version,reviewSlot,ask,fileId,title,instanc
         }
       }
       persist({...thread,context,skipDocument:offer?!chosen:thread.skipDocument,starter:undefined,turns:[...thread.turns,completed],draft:shortcut?thread.draft:""});
-      if(next) startReview(next,thread.turns.length);
+      if(next && !background.current) startReview(next,thread.turns.length);
+      if(background.current) notify("Ink replied. Open Ask Ink to read it.");
     } catch (error) {
       if (!controller.signal.aborted) fail(error instanceof BlockError?error.message:"Couldn’t get a response. "+retry);
     } finally { active.current=null; wait(undefined); report(""); }
@@ -912,13 +947,13 @@ export function Chat({image,setImage,version,reviewSlot,ask,fileId,title,instanc
       <><ReviewBar key={review.turn} editor={instance.current} review={review} finish={finish}
         busy={!!pending} refine={focusMessage} undoDecision={review.decision?undoDecision:undefined}/>
       {notice && <p className="review-notice" role="status">{notice}</p>}</>,reviewSlot.current)}
-    <button className="chat-scrim" aria-label="Dismiss assistant" onClick={close} tabIndex={-1}/>
-    <aside ref={panel} className={"desk-chat"+(review && mobileChat?" refining":"")} aria-label="AI assistant">
+    {!minimized && <button className="chat-scrim" aria-label="Dismiss assistant" onClick={dismiss} tabIndex={-1}/>}
+    <aside style={minimized ? {display:"none"} : undefined} ref={panel} className={"desk-chat"+(review && mobileChat?" refining":"")} aria-label="AI assistant">
       <header><Ink size={25}/>Ink <span>AI assistant</span>
         {!review && <button className="bare-icon chat-history" title="Conversations and preferences" aria-label="Conversations and preferences" disabled={!thread || !!pending}
           onClick={()=>void conversations()}><History size={17}/></button>}
         {review && <button className="review-link mobile-back" onClick={backToReview}>Back to review</button>}
-        <button className="bare-icon" title="Close assistant" onClick={close}><X size={17}/></button>
+        <button className="bare-icon" title="Close assistant" onClick={dismiss}><X size={17}/></button>
       </header>
       {options && thread ? <ChatOptions thread={thread} fileId={fileId} initial={options}
         back={()=>openOptions(undefined)} save={next=>{persist(next);openOptions(undefined);fail("");}}/> : <>
@@ -1010,15 +1045,18 @@ export function Chat({image,setImage,version,reviewSlot,ask,fileId,title,instanc
           </div>)}
       </div>
       {conflict && <p role="status">Chat changed in another tab. This copy is saved separately in Conversations.</p>}
-      {saveError && <p role="alert">Couldn’t save chat in this browser.</p>}
-      {error && <p role="alert">{error}</p>}
+      {saveError && <p role="alert">Couldn’t save chat on this device.</p>}
+      {error && <p role="alert">{error}
+        {error===changedPassage && stale && !review && attachment?.passage && !attachment.cursor &&
+          <button className="review-link omit-passage" onClick={()=>submit(true)}>Send without it</button>}
+      </p>}
       {offer && !review && !attachment && !pending && <div className="context-offer">
         <span role="status">Include {pictureName?"this "+pictureName:selection?"the selected passage":"this document"} in this chat?{pictures>0 && !pictureName?" Includes "+pictureLabel+".":""}</span>
         <div className="quick-refine">
           <button onClick={()=>{const target=context(); if(target.passage===!!selection) void send(undefined,false,target);}}>
-            {pictureName?"Send with "+pictureName:selection?"Send with selection":"Send with document"}
+            {pictureName?"Send with "+pictureName:selection?"Send with selection":document.documentElement.hasAttribute("data-ink-phone")?"Include document":"Send with document"}
           </button>
-          <button onClick={()=>void send()}>{pictureName?"Send without it":"Send without text"}</button>
+          <button onClick={()=>void send()}>{pictureName?"Send without it":document.documentElement.hasAttribute("data-ink-phone")?"Just my message":"Send without text"}</button>
         </div>
       </div>}
       {detached && <div className="quick-refine">
@@ -1083,7 +1121,7 @@ export function Chat({image,setImage,version,reviewSlot,ask,fileId,title,instanc
             onClick={continueHere}><TextCursorInput size={16}/></button>}
           </>}
           {pending ? <button className="send" title="Stop response" onClick={()=>active.current?.abort()}><Square size={13} fill="currentColor"/></button>
-            : <button className="send" title="Send message" disabled={capturing || !thread?.draft.trim()} onClick={submit}><ArrowUp size={18}/></button>}
+            : <button className="send" title="Send message" disabled={capturing || !thread?.draft.trim()} onClick={()=>submit()}><ArrowUp size={18}/></button>}
         </div>
       </div>}
       </>}

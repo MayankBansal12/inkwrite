@@ -1,6 +1,6 @@
 import { Ink } from "@/components/Ink";
 import { installPrint } from "./print";
-import { Printer, Download, LayoutGrid, Plus, PanelLeft as PanelIcon, Scan, Minimize2, Search } from "lucide-react";
+import { ArrowLeft, Ellipsis, SlidersHorizontal, Printer, Download, LayoutGrid, Plus, PanelLeft as PanelIcon, Scan, Minimize2, Search } from "lucide-react";
 import { EditorLogo } from "./EditorLogo";
 import { Menu } from "@base-ui/react/menu";
 import { ChevronDown, FilePlus2, BookOpen, Baseline, History, RotateCcw, HardDrive } from "lucide-react";
@@ -15,7 +15,7 @@ import { blankDoc, sampleDoc } from "./sample";
 import { VersionHistory } from "./VersionHistory";
 import { saveVersion, previousDocument, ensureFile, editFile, createFile, summarize, type FileInfo } from "./store";
 import { useDocSaver } from "./useDocSaver";
-import { Library, Rail } from "./Library";
+import { Library, NameDialog, Rail, type ShelfPosition } from "./Library";
 import { prepareImagesForDownload } from "./blocks/imageGeometry";
 import { renderDocument } from "./render";
 import { BUILT_IN_VIEWS, viewPage } from "./views";
@@ -93,10 +93,18 @@ function lastDocument() {
   catch { return "main"; }
 }
 
-export function App() {
+type Mobile = {
+  ready?:()=>void;
+  masthead: React.ReactNode;
+  tools: (editor: TiptapEditor) => React.ReactNode;
+  exportHtml: (name: string, html: string) => void;
+};
+
+export function App({ mobile }: { mobile?: Mobile } = {}) {
   const [fileId, open] = useState(lastDocument);
   const jump = useRef("");
-  const [library, showLibrary] = useState(() => new URLSearchParams(location.search).get("workspace") === "documents");
+  const position = useRef<ShelfPosition | undefined>(undefined);
+  const [library, showLibrary] = useState(() => !!mobile || new URLSearchParams(location.search).get("workspace") === "documents");
   const [chat, showChat] = useState(() => !library && innerWidth > 900 && new URLSearchParams(location.search).get("chat") === "open");
   useEffect(() => {
     // A shared preview link can open a particular layout. Keep subsequent
@@ -113,17 +121,19 @@ export function App() {
       localStorage.setItem("wavmo.last", fileId);
     } catch { /* Keep the active document in memory if storage is restricted. */ }
   }, [fileId]);
-  return <Workspace jump={jump} key={fileId} fileId={fileId} open={open} library={library} showLibrary={showLibrary} chat={chat} showChat={showChat} />;
+  return <Workspace position={mobile ? position : undefined} mobile={mobile} jump={jump} key={fileId} fileId={fileId} open={open} library={library} showLibrary={showLibrary} chat={chat} showChat={showChat} />;
 }
 
 type WorkspaceProps = {
+  position?:React.MutableRefObject<ShelfPosition | undefined>;
+  mobile?: Mobile;
   jump:React.MutableRefObject<string>;
   fileId:string; open:(id:string) => void;
   library:boolean; showLibrary:(show:boolean) => void;
   chat:boolean; showChat:(show:boolean) => void;
 };
 
-function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:WorkspaceProps) {
+function Workspace({mobile,position,jump,fileId, open, library, showLibrary, chat, showChat}:WorkspaceProps) {
   const [file, setFile] = useState<FileInfo>();
   const [renaming, rename] = useState(false);
   const navigating = useRef(false);
@@ -189,7 +199,10 @@ function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:Wor
         // Tiptap otherwise warns and silently substitutes an empty document.
         getSchema(extensions).nodeFromJSON(content);
         setDoc(content);
-        setResumeAt(saver.resume());
+        // A cold mobile launch can spend its whole lifetime in the library.
+        // Keep the bookmark intact if we leave before opening this document.
+        beforeLibrary.current = saver.resume();
+        setResumeAt(beforeLibrary.current);
         setPristine(false);
       }
       setOpening("ready");
@@ -321,7 +334,7 @@ function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:Wor
 
   const centered = focus && !library;
   const summary = summarize({content:doc.content?.slice(0,4)});
-  const title = file?.name || summary.title;
+  const title = file?.name || (mobile && /^\/\w*$/.test(summary.title) ? "Untitled" : summary.title);
   const download = async () => {
     let snapshot;
     try {
@@ -332,6 +345,7 @@ function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:Wor
     }
     const a = document.createElement("a");
     const html = viewPage(renderDocument(snapshot), BUILT_IN_VIEWS[0].css);
+    if (mobile) return mobile.exportHtml(title, html);
     a.href = URL.createObjectURL(new Blob([html], {type:"text/html"}));
     a.download = title.replace(/[\\/:*?"<>|]/g,"-") + ".html";
     a.click();
@@ -341,7 +355,7 @@ function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:Wor
   const returnToPage = () => {
     showLibrary(false);
     if (matchMedia("(max-width:900px)").matches) showChat(false);
-    requestAnimationFrame(resume);
+    if (!mobile || instance.current?.isEmpty) requestAnimationFrame(resume);
   };
   const navigate = async (destination?:string, initial = blankDoc, folder?:string, name?:string) => {
     if (navigating.current) return;
@@ -391,8 +405,10 @@ function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:Wor
     focusChat.current=true;
     if (innerWidth<1270) setOutline(false);
     setAsk(n=>n+1);
+    minimize(false);
     showChat(true);
   };
+  const [minimized, minimize] = useState(false);
   const resumeAfterChat = useRef(false);
   useLayoutEffect(()=>{
     const anchor=passage.current;
@@ -428,6 +444,8 @@ function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:Wor
     }
   },[chat]);
   const toggleChat = () => {
+    if (chat && minimized) { minimize(false); return; }
+    minimize(false);
     focusChat.current = !chat;
     if (!chat) {
       setAsk(0);
@@ -438,14 +456,18 @@ function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:Wor
     rememberPassage();
     showChat(!chat);
   };
-  const chatButton = <button className="brand chat-toggle" aria-label="Ask Ink" title="Ask Ink, your AI writing assistant" aria-expanded={chat}
+  const chatButton = <button className="brand chat-toggle" aria-label="Ask Ink" title="Ask Ink, your AI writing assistant" aria-expanded={chat && !minimized}
     onMouseDown={e => e.preventDefault()} onClick={toggleChat}><Ink size={21}/><span>Ask Ink</span></button>;
   const newDoc = () => void navigate();
+  useLayoutEffect(()=>{
+    if (opening !== "loading") mobile?.ready?.();
+  }, [opening,mobile]);
   if (opening === "failed" && !library) return <div className="opening-document" role="alert">
     Couldn’t open this document.
     <button onClick={() => window.location.reload()}>Retry</button>
     <button onClick={browse}>All documents</button>
   </div>;
+  if (opening === "loading" && mobile) return <div className="ink-loading" role="status" aria-label="Opening document"><Ink size={52}/></div>;
   if (opening === "loading") return <div className="opening-document" role="status">Opening document…</div>;
 
   return (
@@ -453,7 +475,7 @@ function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:Wor
       data-theme={appearance.prefs.theme} style={appearance.style}>
       {!centered && !library && <Rail create={newDoc} outline={outline} find={find} focus={toggleFocus}
         toggleOutline={() => { if (!outline && innerWidth < 1270) showChat(false); setOutline(!outline); }} />}
-      {library && <Library theme={appearance.prefs.theme} current={opening === "ready" ? fileId : undefined} activeDoc={doc}
+      {library && <Library position={position} masthead={mobile?.masthead} theme={appearance.prefs.theme} current={opening === "ready" ? fileId : undefined} activeDoc={doc}
         currentName={opening === "ready" ? title : "Back"} navigate={navigate} back={returnToPage}
         openMatch={(id,term)=>{jump.current=term; void navigate(id);}}
         changed={info => {if (info.id === fileId) setFile(info);}} error={error} />}
@@ -470,13 +492,16 @@ function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:Wor
             <Menu.Trigger className="brand wordmark" aria-label="Inkwrite" title="File menu"
               onPointerDownCapture={()=>{ menuFromWriting.current=!!instance.current?.view.hasFocus(); }}
               onKeyDownCapture={()=>{ menuFromWriting.current=false; }}>
-              <EditorLogo />
-              <ChevronDown size={13} />
+              {mobile ? <Ellipsis size={22}/> : <><EditorLogo /><ChevronDown size={13} /></>}
             </Menu.Trigger>
             <Menu.Portal><Menu.Positioner align="start" sideOffset={16} className="file-position">
               <Menu.Popup finalFocus={false} className="menu-list" data-theme={appearance.prefs.theme}>
                 <Menu.Item onClick={newDoc}><Plus size={16}/>New document</Menu.Item>
                 {process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI && <Menu.Item onClick={()=>window.location.assign("/docs")}><LayoutGrid size={16}/>Cloud documents</Menu.Item>}
+                {mobile && <>
+                  <Menu.Item onClick={()=>setOutline(true)}><PanelIcon size={16}/>Outline</Menu.Item>
+                  <Menu.Item onClick={()=>requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>(".appearance-toggle")?.click())}><SlidersHorizontal size={16}/>Page settings</Menu.Item>
+                </>}
                 <Menu.Group className="compact-actions">
                   <Menu.Item onClick={find}><Search size={16}/>Find and replace</Menu.Item>
                   <Menu.Item onClick={toggleFocus}><Scan size={16}/>Focus mode</Menu.Item>
@@ -497,12 +522,18 @@ function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:Wor
                 </Menu.Item>}
                 <div className="save-status"><HardDrive size={15}/>
                   {error ? "Check save status" : saver.saving ? "Saving…" : saver.conflict ? "Draft saved separately" :
+                    mobile ? (saver.recovered ? "Recovered on this device" : pristine ? "Autosaves on this device" : "Saved on this device") :
                     saver.recovered ? "Recovered in this browser" : pristine ? "Autosaves in this browser" : "Saved in this browser"}
                 </div>
               </Menu.Popup>
             </Menu.Positioner></Menu.Portal>
           </Menu.Root>
-          {renaming ? <input className="doc-name" aria-label="Document name" autoFocus defaultValue={title} maxLength={96}
+          {mobile && renaming && <NameDialog title="Rename document" value={title}
+            close={()=>rename(false)} save={async name=>{
+              await editFile(fileId,{name});
+              setFile(current=>current && {...current,name});
+            }}/>}
+          {!mobile && renaming ? <input className="doc-name" aria-label="Document name" autoFocus defaultValue={title} maxLength={96}
             onFocus={e=>e.target.select()} onKeyDown={e=>{
               if(e.nativeEvent.isComposing) return;
               if(e.key==="Escape" || e.key==="Enter") {
@@ -517,8 +548,10 @@ function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:Wor
               if(name!==e.currentTarget.defaultValue) void editFile(fileId,{name}).then(
                 ()=>setFile(current=>current && {...current,name}),()=>setError("Couldn’t save this name."));
             }}/> :
-            <button className="doc-name" title="Rename file · Keeps the heading in your writing" aria-label="Rename document" onClick={() => rename(true)}>{title}</button>}
-          <button className="brand" aria-label="All documents" title="All documents" onClick={browse}><LayoutGrid size={17}/></button>
+            <button className="doc-name" title="Rename file · Keeps the heading in your writing" aria-label="Rename document" onClick={() => rename(true)}>
+              {mobile ? <><strong>{title}</strong><small role="status">{error || saver.conflict ? "Check draft" : saver.saving ? "Saving…" : "Saved on device"}</small></> : title}
+            </button>}
+          <button className="brand" aria-label="All documents" title="All documents" onClick={browse}>{mobile ? <ArrowLeft size={22}/> : <LayoutGrid size={17}/>}</button>
           <button className="brand mobile-outline" title="Document outline" aria-label="Outline"
             aria-pressed={outline} onMouseDown={e => e.preventDefault()} onClick={() => setOutline(!outline)}>
             <PanelIcon size={17}/>
@@ -530,7 +563,7 @@ function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:Wor
           </button>
           <Appearance resume={resume} {...appearance} />
         </div>
-        {!chat && chatButton}
+        {(!chat || minimized) && chatButton}
       </header>
       {focus && <button className="exit-focus" aria-label="Exit focus mode" title="Exit focus mode (Esc)"
         onMouseDown={e => e.preventDefault()} onClick={toggleFocus}><Minimize2 size={16}/></button>}
@@ -552,12 +585,13 @@ function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:Wor
       </div>}
       {error && <div className="save-error">{error}</div>}
       <div ref={reviewSlot} className="review-slot"/>
-      <Editor jump={jump} ask={askSelection} key={switchCount} resumeAt={resumeAt} instance={instance} pinned={pinned && !focus && !library} initial={doc}
+      <Editor phoneTools={mobile && (!chat || minimized) ? editor => mobile.tools(editor) : undefined}
+        jump={jump} ask={askSelection} key={switchCount} resumeAt={resumeAt} instance={instance} pinned={pinned && !focus && !library} initial={doc}
         onChange={onChange} active={!library} showSample={() => replaceDoc(sampleDoc)}
         outline={outline && !focus} closeOutline={closeOutline} search={search} closeSearch={closeSearch} find={find} focus={focus} />
       </div>}
       {!centered && !library && chat && <Chat key={switchCount} image={image} setImage={setImage} version={saver.version} reviewSlot={reviewSlot} ask={ask} fileId={fileId} title={title} instance={instance} doc={doc}
-        close={toggleChat} library={library} focusInput={focusChat.current} notify={setNotice} />}
+        minimized={minimized} minimize={() => minimize(true)} close={toggleChat} library={library} focusInput={focusChat.current} notify={setNotice} />}
     </div>
   );
 }

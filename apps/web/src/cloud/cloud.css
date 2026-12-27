@@ -1019,3 +1019,60 @@
     padding-inline: 10px;
   }
 }
+
+.cloud-desk[data-phone=true] .topbar .cloud-state { display:none; }
+.cloud-desk[data-phone=true] .phone-sync {
+  flex:none; order:4; align-self:stretch; background:var(--panel); color:var(--muted);
+  font:500 12px/20px "DM Sans",sans-serif; text-align:center; padding:3px 8px;
+}
+.cloud-desk[data-phone=true]:has(.pencil):not(:has(.math-editor,.html-editor,.drawing-editor,.review-bar,.appearance-panel)) .phone-sync,
+.cloud-desk[data-phone=true]:has(.review-bar) .phone-sync { display:none; }
+.cloud-desk[data-phone=true] .topbar .brand { min-width:42px; min-height:44px; justify-content:center; }
+.cloud-desk[data-phone=true] .topbar .topbar-side { padding:2px; }
+.cloud-desk[data-phone=true] .topbar .cloud-button { justify-content:center; }
+.cloud-desk[data-phone=true] .topbar .share-document span { display:none; }
+
+/* Installed Android uses the same shelf and writing controls as local drafts. */
+[data-ink-phone] .cloud-library.library {
+  --bg:#fffdf8; --accent:#2b2f8f; --accent-soft:#e9eaff; --line:#e9e6df; --text:#242233; --muted:#726f77;
+  background:var(--bg); color:var(--text); width:100%; height:100dvh; padding:0; overflow:hidden;
+}
+[data-ink-phone] .cloud-library.library .sky { margin:0; gap:8px; }
+[data-ink-phone] .cloud-library .sky .cloud-logo { background:none; padding:0; margin-right:auto; }
+[data-ink-phone] .cloud-library .sky .device-link { padding:0 12px; }
+[data-ink-phone] .cloud-library .sky .workspace-name { position:absolute; top:61px; left:16px; max-width:65%; height:36px; background:#fffe; }
+[data-ink-phone] .cloud-library .sky .cloud-avatar { flex:none; margin:0; display:grid; place-items:center; }
+[data-ink-phone] .cloud-library .shelf-title h1 { font:600 27px/1.25 Lora,serif; }
+[data-ink-phone] .cloud-library .shelf-controls { display:block; }
+[data-ink-phone] .cloud-library .shelf-options button { padding:0 6px; min-height:44px; font-size:13px; }
+[data-ink-phone] .cloud-library .shelf-options button:not(.folder-toggle,.switch-layout) span { display:inline; }
+[data-ink-phone] .cloud-library .shelf-options { overflow-x:auto; scrollbar-width:none; flex-wrap:nowrap; }
+[data-ink-phone] .cloud-library .shelf-options .folder-toggle { margin-left:auto; }
+[data-ink-phone] .cloud-library .shelf-options .switch-layout { margin-left:auto; }
+[data-ink-phone] .cloud-library .shelf-options .folder-toggle + .switch-layout { margin-left:0; }
+[data-ink-phone] .cloud-library.library .library-actions { margin:0; padding-inline:20px; }
+[data-ink-phone] .cloud-library.library .new-file { background:#2b2f8f; color:white; flex:1.16; }
+[data-ink-phone] .cloud-library .open-card { color:inherit; text-decoration:none; }
+[data-ink-phone] .cloud-library .rows .paper-preview { height:56px; width:47px; padding:6px 5px 0; }
+[data-ink-phone] .cloud-library .rows .file-more { bottom:auto; }
+[data-ink-phone] .cloud-library .rows .file-caption strong { font-size:16px; }
+[data-ink-phone] .cloud-library .rows .file-caption small { margin-top:4px; }
+[data-ink-phone] .cloud-desk[data-phone=true] .desk-main .topbar { margin:0; gap:4px; padding:4px 10px 4px 6px; }
+[data-ink-phone] .cloud-desk .topbar .title-slot { flex:1; min-width:0; width:auto; max-width:none; }
+[data-ink-phone] .cloud-desk .topbar .title-slot .doc-name { padding:0 4px; height:48px; }
+[data-ink-phone] .cloud-desk .topbar .cloud-actions { gap:4px; }
+[data-ink-phone] .cloud-desk .topbar .cloud-actions .cloud-button {
+  min-width:44px; height:44px; border-radius:16px; box-shadow:none; padding:0 8px;
+}
+[data-ink-phone] .cloud-desk .topbar .cloud-button[aria-label="Ask Ink"] { background:var(--accent-soft); }
+[data-ink-phone] .cloud-desk .topbar .cloud-button[aria-label="Ask Ink"] svg { width:24px; height:24px; }
+[data-ink-phone] .cloud-desk .topbar .brand[title="Format"] span { display:none; }
+[data-ink-phone] .cloud-desk .topbar .pill-divider { display:none; }
+@media (max-width:365px) {
+  [data-ink-phone] .cloud-library .sky { padding-inline:12px; }
+  [data-ink-phone] .cloud-library .sky .cloud-logo svg[role=img] { width:94px; }
+  [data-ink-phone] .cloud-library .shelf-options button { padding:0 4px; font-size:12px; }
+}
+@media (max-height:400px) and (orientation:landscape) {
+  [data-ink-phone] .cloud-library .sky .workspace-name { position:static; }
+}

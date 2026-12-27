@@ -7,7 +7,7 @@ import { svgDataUrl } from "../render";
 import type { ExcalidrawFreeDrawElement } from "@excalidraw/excalidraw/element/types";
 import { FirstStroke } from "./FirstStroke";
 import type { DrawingHandle } from "./DrawingEditor";
-import { captionPlugin, newDrawings, checkpointAttrs, editSelectedNode, exitAfter, setBlockAttrs, useEditRequest } from "./shared";
+import { captionPlugin, cancelBlock, useBlockActivity, newDrawings, checkpointAttrs, editSelectedNode, exitAfter, setBlockAttrs, useEditRequest } from "./shared";
 
 export const loadDrawingEditor = () => import("./DrawingEditor");
 const DrawingEditor = lazy(loadDrawingEditor);
@@ -29,13 +29,15 @@ function markedPreview(svg:string,label?:string) {
   return new XMLSerializer().serializeToString(image.documentElement);
 }
 
-function DrawingView({ node, editor, getPos, deleteNode, selected, decorations }: NodeViewProps) {
+function DrawingView({ node, editor, getPos, selected, decorations }: NodeViewProps) {
   const svg = String(node.attrs.svg ?? "");
   const label=decorations.find(mark=>mark.spec.label)?.spec.label;
   const previewUrl=useMemo(()=>svgDataUrl(markedPreview(svg,label)),[svg,label]);
   const [open, setOpen] = useState(() => editor.isEditable && !svg && !node.attrs.scene &&
     (newDrawings.has(node) || !editor.extensionManager.extensions.some(ext => ext.name === "inkwritePresence")));
-  const [expanded, setExpanded] = useState(false);
+  useBlockActivity(editor, open);
+  const phone = editor.view.dom.dataset.handheld === "true";
+  const [expanded, setExpanded] = useState(phone);
   const handle = useRef<DrawingHandle>(null);
   const container = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -64,6 +66,7 @@ function DrawingView({ node, editor, getPos, deleteNode, selected, decorations }
     saved.current = false;
     backedUp.current = false;
     finishedLabel.current = false;
+    setExpanded(phone);
     setOpen(true);
   }, []);
   useEditRequest(getPos, edit);
@@ -169,7 +172,7 @@ function DrawingView({ node, editor, getPos, deleteNode, selected, decorations }
       if (finish) {
         if (write) layoutStart.current = stage.current?.clientHeight ?? null;
         if (!(result ? result.svg : svg)) {
-          deleteNode();
+          cancelBlock(editor, pos, node);
           if (moveCursor) editor.view.focus();
           return;
         }
@@ -296,7 +299,7 @@ function DrawingView({ node, editor, getPos, deleteNode, selected, decorations }
             <Suspense fallback={<div className={svg ? "drawing-loading":"drawing-loading new-sketch"} style={{height:svg ? initialHeight.current : undefined}} role="status">
               {svg ? <img src={svgDataUrl(svg)} alt="Loading drawing" /> : <span>Preparing canvas…</span>}
             </div>}>
-              <DrawingEditor ref={handle} onReady={takeOver} scene={node.attrs.scene} expanded={expanded} toggle={expand} changed={changed} initialHeight={initialHeight.current} write={() => commit(true, true, true)} />
+              <DrawingEditor phone={phone} ref={handle} onReady={takeOver} scene={node.attrs.scene} expanded={expanded} toggle={expand} changed={changed} initialHeight={initialHeight.current} write={() => commit(true, true, true)} />
             </Suspense>
           </div>
         </div>
@@ -311,9 +314,9 @@ function DrawingView({ node, editor, getPos, deleteNode, selected, decorations }
           <div className="drawing-actions" onPointerEnter={loadDrawingEditor}
             style={svg ? undefined : { position: "static", opacity: 1 }}>
             <button title="Edit drawing" onClick={edit}><Pencil size={14}/> Edit</button>
-            <button title="Open expanded" onClick={() => {
+            {!phone && <button title="Open expanded" onClick={() => {
               edit(); setExpanded(true);
-            }}><Maximize2 size={15}/></button>
+            }}><Maximize2 size={15}/></button>}
           </div>
         </>
       )}

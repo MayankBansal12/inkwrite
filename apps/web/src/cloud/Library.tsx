@@ -1,3 +1,4 @@
+import { dismissSheet } from "@/editor/phoneMotion";
 import { useAuth } from "@workos-inc/authkit-nextjs/components";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -5,6 +6,9 @@ import { ConvexError } from "convex/values";
 import { Menu } from "@base-ui/react/menu";
 import {
   Archive,
+  BookOpen,
+  Smartphone,
+  Link,
   ArrowUpRight,
   LayoutGrid,
   List,
@@ -49,7 +53,10 @@ function Popup({ children }: { children: React.ReactNode }) {
 export default function Library() {
   const { user } = useAuth();
   const avatar = useQuery(api.users.myAvatar);
-  const [rows, setRows] = useState(false);
+  const phone = navigator.userAgent.includes(" InkwriteAndroid/");
+  const [rows, setRows] = useState(phone);
+  const [searchMode, setSearchMode] = useState(false);
+  const templates = useRef<HTMLDialogElement>(null);
   const [valid, setValid] = useState(false);
   const name = useQuery(api.users.myName);
   const [afterName, askName] = useState<() => void>();
@@ -131,15 +138,15 @@ export default function Library() {
   const newDoc = (
     <button className="cloud-primary new-file" disabled={busy} onClick={() => start()}>
       <Plus size={17} />
-      Start a new document
+      {phone ? "New page" : "Start a new document"}
     </button>
   );
   const examples = (
     <section className="examples">
-      <h2>Start from an example</h2>
+      <h2>{phone ? "Choose a template" : "Start from an example"}</h2>
       <div>
         {(["Journal", "Research", "Engineering"] as const).map((kind) => (
-          <button key={kind} disabled={busy} onClick={() => start(kind)}>
+          <button key={kind} disabled={busy} onClick={() => { templates.current?.close(); start(kind); }}>
             <span aria-hidden className={"mini-book " + kind}>
               <i>{kind === "Journal" ? "Aa" : kind === "Research" ? "∑" : "{ }"}</i>
             </span>
@@ -151,7 +158,7 @@ export default function Library() {
     </section>
   );
   return (
-    <main className="cloud-library">
+    <main className={phone ? "cloud-library library" : "cloud-library"} data-mobile-search={searchMode || undefined}>
       {afterName && (
         <DisplayName
           current={name}
@@ -162,10 +169,11 @@ export default function Library() {
           }}
         />
       )}
-      <header>
+      <header className={phone ? "sky" : undefined}>
         <a className="cloud-logo" href="/docs" aria-label="Inkwrite home">
           <EditorLogo />
         </a>
+        {phone && <a className="device-link" href="/playground"><Smartphone size={17}/>Device</a>}
         {available.length > 1 && (
           <Menu.Root>
             <Menu.Trigger className="workspace-name">
@@ -209,9 +217,11 @@ export default function Library() {
               <Plus size={15} />
               New workspace
             </Menu.Item>
+            {phone && <Menu.Item onClick={()=>window.prompt("inkwrite-open-link")}><Link size={15}/>Open document link</Menu.Item>}
+            {phone && <Menu.Item onClick={()=>location.reload()}>Reload</Menu.Item>}
             <Menu.Item onClick={() => location.assign("/playground")}>
               <FileText size={15} />
-              Playground
+              {phone ? "Write on this device" : "Playground"}
             </Menu.Item>
             <Menu.Item
               onClick={() =>
@@ -227,6 +237,13 @@ export default function Library() {
           </Popup>
         </Menu.Root>
       </header>
+      {phone && <div className="shelf-bar">
+        <label><Search size={16}/><input type="search" placeholder="Search documents" aria-label="Search documents"
+          value={query} onFocus={()=>setSearchMode(true)} onChange={e=>search(e.target.value)} /></label>
+        {searchMode && <button className="leave-search" onClick={()=>{ search(""); setSearchMode(false); }}>Cancel</button>}
+      </div>}
+      <div className={phone ? "shelf" : undefined} style={phone ? undefined : {display:"contents"}}>
+      <div className={phone ? "shelf-inner" : undefined} style={phone ? undefined : {display:"contents"}}>
       {spaces
         .filter((s) => !s.accepted)
         .map((s) => (
@@ -256,7 +273,7 @@ export default function Library() {
             </button>
           </div>
         ))}
-      {empty ? (
+      {empty && !phone ? (
         <section className="first-library">
           <h1>What will you write?</h1>
           {newDoc}
@@ -265,11 +282,11 @@ export default function Library() {
       ) : (
         <>
           <div className="shelf-title">
-            <h1>Documents</h1>
-            {newDoc}
+            <h1>{phone ? <>{activeFolder || (space.personal ? "In the cloud" : space.name)}<sup>{visible.length}</sup></> : "Documents"}</h1>
+            {!phone && newDoc}
           </div>
           <section className="shelf-controls">
-            {(here.length >= 4 || query) && (
+            {!phone && (here.length >= 4 || query) && (
               <aside className="cloud-filter">
                 <label>
                   <Search size={16} />
@@ -341,7 +358,7 @@ export default function Library() {
         </>
       )}
       {error && !panel && <p role="alert">{error}</p>}
-      {!empty && !visible.length && (
+      {(!empty || phone) && !visible.length && (
         <div className="cloud-empty">
           <FileText size={27} />
           {query
@@ -352,7 +369,7 @@ export default function Library() {
                 ? "Star a document to find it here."
                 : filter === "Archived"
                   ? "No archived documents."
-                  : "No active documents."}
+                  : phone && empty ? "Start with a template or a new page." : "No active documents."}
         </div>
       )}
       <section data-multiple={here.length > 1} className={rows ? "documents rows" : "documents"}>
@@ -411,7 +428,18 @@ export default function Library() {
           </article>
         ))}
       </section>
-      {!empty && !query && !activeFolder && filter === "All" && examples}
+      {!phone && !empty && !query && !activeFolder && filter === "All" && examples}
+      </div></div>
+      {phone && <>
+        <footer className="library-actions">
+          <button aria-haspopup="dialog" onClick={()=>templates.current?.showModal()}><BookOpen size={19}/>Templates</button>
+          {newDoc}
+        </footer>
+        <dialog className="templates" ref={templates} onCancel={e=>{e.preventDefault();dismissSheet(templates.current);}} aria-label="Templates"
+          onClick={e=>{ if(e.target===e.currentTarget) dismissSheet(templates.current); }}>
+          <div>{examples}<button aria-label="Close templates" onClick={()=>dismissSheet(templates.current)}><X size={20}/></button></div>
+        </dialog>
+      </>}
       {panel && (
         <dialog className="cloud-share" ref={dialog} aria-labelledby="library-panel" onCancel={close}>
           <header>

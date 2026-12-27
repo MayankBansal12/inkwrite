@@ -2,9 +2,9 @@ import { CodeXml, Copy, Check, CornerDownLeft } from "lucide-react";
 import { growthWidget } from "../sample";
 import { Node } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { embedDocument, MAX_EMBED_HEIGHT } from "../render";
-import { editSelectedNode, exitAfter, setBlockAttrs, useDebounced, useEditRequest, useSourceBackup } from "./shared";
+import { editSelectedNode, useDebounced, useSource } from "./shared";
 
 // Runs the block's HTML in a sandboxed iframe: scripts run, but it cannot
 // reach the editor, the page or its storage. It reports its own height.
@@ -27,38 +27,12 @@ const STARTER = `<div style="font: 15px system-ui; padding: 12px">
   <button onclick="n.textContent = +n.textContent + 1">Clicked <b id="n">0</b> times</button>
 </div>`;
 
-function HtmlView({ node, editor, getPos, deleteNode, selected }: NodeViewProps) {
+function HtmlView({ node, editor, getPos, selected }: NodeViewProps) {
   const html = String(node.attrs.html ?? "");
-  const [draft, setDraft] = useState<string | null>(html ? null : STARTER);
+  const { draft, setDraft, open, finish, conflict, dismiss } = useSource(editor, node, getPos, "html", STARTER);
   const preview = useDebounced(draft ?? html,180);
   const [copied,copy] = useState(false);
   const [error,fail] = useState(false);
-  useSourceBackup(editor,getPos,"html",draft);
-  const finished = useRef(false);
-  const open = useCallback(() => {
-    finished.current = false;
-    setDraft(html);
-  }, [html]);
-  useEditRequest(getPos, open);
-
-  // Escape, Ctrl+Enter and clicking away keep the edit. Ctrl+Z undoes it.
-  // Back to writing and the keyboard move the cursor after the block.
-  const finish = (moveCursor: boolean) => {
-    if (finished.current) return;
-    finished.current = true;
-    const pos = getPos();
-    const value = (draft ?? "").trim();
-    setDraft(null);
-    if (!value) {
-      deleteNode();
-      if (moveCursor) editor.view.focus();
-      return;
-    }
-    if (pos === undefined) return;
-    if (value !== html) setBlockAttrs(editor, pos, { html: value }, html === "");
-    if (moveCursor) exitAfter(editor, pos);
-  };
-
   const root = useRef<HTMLDivElement>(null);
   useEffect(()=>{
     if(draft===null) return;
@@ -84,6 +58,10 @@ function HtmlView({ node, editor, getPos, deleteNode, selected }: NodeViewProps)
         </button>
       ) : (
         <div className="html-editor" contentEditable={false}>
+          {conflict && <span className="source-conflict" role="alert">
+            This block changed elsewhere. Copy your draft before closing.
+            <button onClick={dismiss}>Use latest</button>
+          </span>}
           <div className="source-tools">
             <CodeXml size={16}/><span>HTML</span>
             <small>{error ? "Select the code to copy" : "Live preview"}</small>
@@ -114,7 +92,8 @@ function HtmlView({ node, editor, getPos, deleteNode, selected }: NodeViewProps)
               }
             }}
           />
-          <span className="block-hint">Sandboxed · {navigator.platform.includes("Mac")?"⌘":"Ctrl"} + Enter to write</span>
+          <button className="source-done" onClick={()=>finish(true)}>Done</button>
+          <span className="block-hint shortcut-hint">Sandboxed · {navigator.platform.includes("Mac")?"⌘":"Ctrl"} + Enter to write</span>
         </div>
       )}
     </NodeViewWrapper>

@@ -1,10 +1,10 @@
 import { InputRule, Node, nodeInputRule } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { renderMath } from "../render";
-import { editSelectedNode, exitAfter, setBlockAttrs, useSourceBackup, useEditRequest } from "./shared";
+import { editSelectedNode, markInsertion, useSource } from "./shared";
 
 // Wide equations stay at reading size. The edge controls fade only the
 // obscured end and move by less than a page to preserve visual context.
@@ -39,12 +39,11 @@ function EquationViewport({children}:{children:React.ReactNode}) {
   </div>;
 }
 
-function MathView({ node, editor, getPos, deleteNode, selected }: NodeViewProps) {
+function MathView({ node, editor, getPos, selected }: NodeViewProps) {
   const display = node.type.name === "mathBlock";
   const latex = String(node.attrs.latex ?? "");
-  const [draft, setDraft] = useState<string | null>(latex ? null : "");
+  const { draft, setDraft, open, finish, conflict, dismiss } = useSource(editor, node, getPos, "latex", "");
   const editing = draft !== null;
-  useSourceBackup(editor,getPos,"latex",draft);
   const field = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   useLayoutEffect(()=>{
     if(!editing || display) return;
@@ -82,31 +81,6 @@ function MathView({ node, editor, getPos, deleteNode, selected }: NodeViewProps)
     requestAnimationFrame(()=>target.setSelectionRange(start+left.length,end+left.length));
   };
 
-  const finished = useRef(false);
-  const open = useCallback(() => {
-    finished.current = false;
-    setDraft(latex);
-  }, [latex]);
-  useEditRequest(getPos, open);
-
-  // Enter, Escape and clicking away all keep the edit; Ctrl+Z undoes it.
-  // The keyboard puts the cursor after the formula; a click leaves it where you clicked.
-  const finish = (moveCursor: boolean) => {
-    if (finished.current) return; // blur fires again when focus returns to the text
-    finished.current = true;
-    const pos = getPos();
-    const value = (draft ?? "").trim();
-    setDraft(null);
-    if (!value) {
-      deleteNode();
-      if (moveCursor) editor.view.focus();
-      return;
-    }
-    if (pos === undefined) return;
-    if (value !== latex) setBlockAttrs(editor, pos, { latex: value }, latex === "");
-    if (moveCursor) exitAfter(editor, pos);
-  };
-
   const shown = editing ? draft : latex;
   const rendered = shown ? renderMath(shown,display,"html") : "";
   const invalid = rendered.includes("katex-error") || rendered.includes("#cc0000");
@@ -125,6 +99,10 @@ function MathView({ node, editor, getPos, deleteNode, selected }: NodeViewProps)
       {editing && (
         <Tag className="math-editor" contentEditable={false}
           onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget)) finish(false);}}>
+          {conflict && <span className="source-conflict" role="alert">
+            This block changed elsewhere. Copy your draft before closing.
+            <button onClick={dismiss}>Use latest</button>
+          </span>}
           <span className="source-tools">
             <span>LaTeX</span>
             {([["a⁄b","Fraction","\\frac{|}{}"],["√","Square root","\\sqrt{|}"],["x²","Exponent","^{|}"],["x₂","Subscript","_{|}"],["∑","Sum","\\sum_{|}^{}"],["∫","Integral","\\int_{|}^{}"]] as const).map(([symbol,label,template])=>
@@ -148,7 +126,8 @@ function MathView({ node, editor, getPos, deleteNode, selected }: NodeViewProps)
               }
             }}
           />
-          <span className="block-hint">{invalid ? "Check the command or matching braces." : display ? "Enter to write · Shift + Enter for a new line" : "Enter to write"}</span>
+          <button className="source-done" onMouseDown={e=>e.preventDefault()} onClick={()=>finish(true)}>Done</button>
+          <span className={invalid ? "block-hint" : "block-hint shortcut-hint"}>{invalid ? "Check the command or matching braces." : display ? "Enter to write · Shift + Enter for a new line" : "Enter to write"}</span>
         </Tag>
       )}
     </NodeViewWrapper>
@@ -219,7 +198,11 @@ export const MathBlock = mathNode("mathBlock").extend({
     // Like the / menu, a new formula starts its own undo step.
     rule.handler = (props) => {
       closeHistory(props.state.tr);
-      return insert(props);
+      // nodeInputRule inserts the formula first, then deletes the typed $$.
+      const insertion = props.state.tr.steps.length;
+      const result = insert(props);
+      markInsertion(props.state.tr, insertion);
+      return result;
     };
     return [rule];
   },

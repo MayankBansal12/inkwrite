@@ -422,7 +422,7 @@ function preview({doc,edits,blocks,plan,proposal,patches}:Review,mode:Mode,activ
     decorations.push(Decoration.widget(blank?0:plan?.range.to??doc.content.size,()=>{
       const container=document.createElement("div");
       container.dataset.edit="0";
-      container.className="ai-added ai-draft ai-clean";
+      container.className="ai-added ai-draft ai-clean"+(blank ? "" : " ai-target");
       container.append(previewContent(doc,blocks));
       return container;
     },{side:-1}));
@@ -611,7 +611,7 @@ export function ReviewBar({editor,review,finish,refine,busy,undoDecision}:{
     {!firstDraft && <button className="review-compare" aria-pressed={mode==="Original"}
       title={mode==="Proposed"?"Show original":"Show suggestion"} aria-label={mode==="Proposed"?"Show original":"Show suggestion"}
       onClick={()=>setMode(mode==="Proposed"?"Original":"Proposed")}>
-      {mode==="Proposed"?<Eye size={16}/>:<Ink size={16}/>}
+      {mode==="Proposed"?<Eye size={16}/>:<Ink size={16}/>}<span className="phone-label">{mode==="Proposed"?"Original":"Suggestion"}</span>
     </button>}
     {count>1 && <button className="review-count" aria-label="Review individual changes" aria-expanded={expanded}
       onClick={()=>expand(!expanded)}>{index+1}/{count}{expanded?<ChevronUp size={13}/>:<ChevronDown size={13}/>}</button>}
@@ -625,7 +625,7 @@ export function ReviewBar({editor,review,finish,refine,busy,undoDecision}:{
     </div>}
     {count===1 && undoButton}
     <div className="review-actions">
-      <button className="mobile-refine" aria-label="Refine" title="Refine" onClick={refine}><MessageSquare size={15}/></button>
+      <button className="mobile-refine" aria-label="Refine" title="Refine" onClick={refine}><MessageSquare size={15}/><span className="phone-label">Refine</span></button>
       <button disabled={busy} title={count>1?"Discard all (Esc)":"Discard (Esc)"} aria-label={count>1?"Discard all":"Discard"}
         aria-keyshortcuts="Escape" onClick={()=>finish(false)}>
         <X size={16}/><span>{count>1?"Discard all":"Discard"}</span>

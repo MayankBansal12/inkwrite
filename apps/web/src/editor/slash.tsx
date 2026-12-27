@@ -120,7 +120,7 @@ export const SlashCommand = Extension.create<{ first: string[] }>({
   },
 });
 
-const icons: Record<string, typeof Pilcrow> = {
+export const icons: Record<string, typeof Pilcrow> = {
   Text: Pilcrow, "Heading 1": Heading1, "Heading 2": Heading2, "Heading 3": Heading3, "Bullet list": List,
   "Numbered list": ListOrdered, "To-do list": ListChecks, Quote, Code: Code2, Math: Sigma,
   Table: Table2, Drawing: PenTool, Image, HTML: FileCode2, Divider: Minus,
@@ -149,12 +149,13 @@ export function SlashMenu() {
   }
   // Open on whichever side of the cursor has more room, never past the window.
   const above = state.rect.top - 8;
-  const below = window.innerHeight - state.rect.bottom - 8;
+  const edge = document.querySelector(".pencil")?.getBoundingClientRect().top || innerHeight;
+  const below = edge - state.rect.bottom - 8;
   const maxHeight = Math.min(320, Math.max(above, below) - 6);
   const left = Math.max(8, Math.min(state.rect.left, window.innerWidth - 248));
   const inline = state.items.length===1 && state.rect.right+212<innerWidth;
   const needed = Math.min(320,state.items.length*44+16);
-  const style = inline ? {top:Math.max(8, Math.min(innerHeight-58,state.rect.top+state.rect.height/2-22)), left:state.rect.right+12, width:"max-content"} :
+  const style = inline ? {top:Math.max(8, Math.min(edge-58,state.rect.top+state.rect.height/2-22)), left:state.rect.right+12, width:"max-content"} :
     below >= above || below >= needed ? { top: state.rect.bottom + 6, left, maxHeight } : { bottom: window.innerHeight - state.rect.top + 6, left, maxHeight };
   return (
     <div className={inline ? "slash-menu single" : "slash-menu"} style={style} ref={list} role="listbox">

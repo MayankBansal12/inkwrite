@@ -395,3 +395,9 @@ input.doc-name { outline:0; width:240px; color:inherit; }
 
 .match-line .match-math { display:inline-block; vertical-align:middle; max-width:100%; overflow:hidden; padding:2px 0; }
 .match-math .katex { font-size:1.1em; }
+
+.name-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:8px; }
+.desk .name-actions button { min-height:44px; padding-inline:18px; }
+.desk .name-actions button[type=submit] { background:var(--accent); color:var(--panel); }
+.source-conflict { display:flex; align-items:center; gap:8px; padding:8px; color:var(--text); background:var(--faint); font:14px/1.4 system-ui; }
+.source-conflict button { flex:none; min-height:44px; background:var(--panel); color:var(--accent); border:0; border-radius:8px; }

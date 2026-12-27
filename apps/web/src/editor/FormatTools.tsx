@@ -36,7 +36,7 @@ export function FormatTools({ ask, editor, panel, toggle, link, pinned }: Props)
       {Object.entries(colors).map(([name, color]) => (
         <button key={name} title={`${name} ${label.toLowerCase()}`} aria-pressed={active[mark] === name}
           onClick={() => apply(mark, active[mark] === name ? "" : name)}>
-          <i style={{ background: color }} />
+          <i data-swatch={name} style={{ background: color }} />
         </button>
       ))}
     </div>
@@ -74,7 +74,7 @@ export function FormatTools({ ask, editor, panel, toggle, link, pinned }: Props)
         aria-expanded={panel === "type"} onClick={() => toggle("type")}>Aa</button>}
       <div className="tool-group">
         {([["bold","Bold (Ctrl+B)",Bold],["italic","Italic (Ctrl+I)",Italic],["underline","Underline (Ctrl+U)",Underline],["strike","Strikethrough",Strikethrough],["code","Inline code",Code]] as const).map(([mark,title,Icon]) =>
-          <button key={mark} title={title} aria-label={title} aria-pressed={editor.isActive(mark)}
+          <button key={mark} className={mark === "bold" || mark === "italic" ? "quick-emphasis" : undefined} title={title} aria-label={title} aria-pressed={editor.isActive(mark)}
             onClick={() => format().toggleMark(mark).run()}><Icon /></button>)}
         <button title="Link (Ctrl+K)" aria-label="Link" disabled={active.empty && !editor.isActive("link")} onClick={link}><Link2 /></button>
         <button title="Color, highlight and alignment" aria-label="Color, highlight, line spacing and alignment" aria-expanded={panel === "color"} onClick={() => toggle("color")}><Highlighter /></button>
