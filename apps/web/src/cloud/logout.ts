@@ -5,8 +5,12 @@ import { cookies } from "next/headers";
 // Revoke this session directly so switching accounts can keep the exact
 // document URL without registering every document as a logout redirect.
 export async function endSession() {
-  const { sessionId } = await withAuth();
-  if (sessionId) await getWorkOS().userManagement.revokeSession({ sessionId });
+  try {
+    const { sessionId } = await withAuth();
+    if (sessionId) await getWorkOS().userManagement.revokeSession({ sessionId });
+  } catch {
+    console.warn("WorkOS session revocation failed. Clearing local session cookies.");
+  }
   const jar = await cookies();
   const name = process.env.WORKOS_COOKIE_NAME || "wos-session";
   const domain = process.env.WORKOS_COOKIE_DOMAIN;

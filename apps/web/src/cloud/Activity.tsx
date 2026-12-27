@@ -1,3 +1,4 @@
+import { truncate } from "@/lib/truncate";
 import type { Editor } from "@tiptap/core";
 import { useMutation, useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
@@ -45,16 +46,22 @@ function Comments({ file, editor, close }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, fail] = useState("");
   const [quote] = useState(() =>
-    editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, " ").slice(0, 300),
+    truncate(
+      editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, " ", "\uFFFC"),
+      300,
+    ),
   );
   const canWrite = file.permission !== "viewer";
   const roots = threads?.filter((t) => !t.parent && t.resolved === resolved);
   function jump(text: string) {
     let pos: number | undefined;
     editor.state.doc.descendants((node, at) => {
-      if (pos !== undefined || !node.isText) return;
-      const i = node.text!.indexOf(text);
-      if (i >= 0) pos = at + i;
+      if (pos !== undefined) return false;
+      if (!node.isTextblock) return;
+      // Marks split text nodes. Count inline atoms as one document position.
+      const i = node.textBetween(0, node.content.size, "", "\uFFFC").indexOf(text);
+      if (i >= 0) pos = at + 1 + i;
+      return false;
     });
     if (pos === undefined) return fail("The original passage changed or spans multiple blocks.");
     close();

@@ -1,9 +1,10 @@
+import { truncate } from "../src/lib/truncate";
 import { ConvexError, v } from "convex/values";
 import { ProsemirrorSync } from "@convex-dev/prosemirror-sync";
-import { components } from "./_generated/api";
-import { mutation, query, type QueryCtx } from "./_generated/server";
+import { components, internal } from "./_generated/api";
+import { action, internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import type { Id, Doc } from "./_generated/dataModel";
-import { identify } from "./users";
+import { checkRecipient, identify, lookupRecipient, normalizeAddress, recipientBinding } from "./users";
 import { member, personal } from "./membership";
 import { scenes } from "../src/editor/examples";
 import { manuscript } from "./manuscript";
@@ -172,11 +173,11 @@ export const create = mutation({
     const initial = manuscript.nodeFromJSON(content);
     initial.check();
     const id = await ctx.db.insert("documents", {
-      preview: initial.textBetween(0, initial.content.size, "\n").slice(0, 320),
-      automatic: initial.firstChild?.textContent.slice(0, 72),
+      preview: truncate(initial.textBetween(0, initial.content.size, "\n"), 320),
+      automatic: truncate(initial.firstChild?.textContent ?? "", 72),
       owner,
       space: workspace,
-      title: title?.trim().slice(0, 96) || "",
+      title: truncate(title?.trim() ?? "", 96),
       updated: Date.now(),
     });
     await sync.create(ctx, id, content);
@@ -188,19 +189,31 @@ export const rename = mutation({
   args: { id: v.id("documents"), title: v.string() },
   handler: async (ctx, { id, title }) => {
     await authorize(ctx, id, "write");
-    await ctx.db.patch(id, { title: title.trim().slice(0, 96), updated: Date.now() });
+    await ctx.db.patch(id, { title: truncate(title.trim(), 96), updated: Date.now() });
   },
 });
 
-export const share = mutation({
-  args: {
-    id: v.id("documents"),
-    email: v.optional(v.string()),
-    team: v.optional(v.boolean()),
-    grant: v.optional(v.id("grants")),
-    role: v.union(role, v.null()),
+const shareArgs = {
+  id: v.id("documents"),
+  email: v.optional(v.string()),
+  team: v.optional(v.boolean()),
+  grant: v.optional(v.id("grants")),
+  role: v.union(role, v.null()),
+};
+export const share = action({
+  args: shareArgs,
+  handler: async (ctx, args): Promise<void> => {
+    const binding =
+      !args.team && args.role && args.email !== undefined
+        ? await lookupRecipient(ctx, args.id, args.email)
+        : undefined;
+    await ctx.runMutation(internal.documents.applyShare, { ...args, binding });
   },
-  handler: async (ctx, { id, email, role, team, grant }) => {
+});
+
+export const applyShare = internalMutation({
+  args: { ...shareArgs, binding: recipientBinding },
+  handler: async (ctx, { binding, id, email, role, team, grant }) => {
     const { user, doc } = await authorize(ctx, id, "owner");
     if (team) {
       if (
@@ -211,32 +224,21 @@ export const share = mutation({
       return ctx.db.patch(id, { team: role ?? undefined });
     }
     if (email === undefined) return ctx.db.patch(id, { link: role ?? undefined });
-    const address = email.trim().toLowerCase();
-    if (address.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address))
-      throw new ConvexError("Enter a valid email address.");
+    const address = normalizeAddress(email);
     const existing = await ctx.db
       .query("grants")
       .withIndex("byDocument", (q) => q.eq("document", id).eq("email", address))
       .unique();
     if (grant && grant !== existing?._id) throw new ConvexError("Access changed. Add this address again.");
+    const recipient = role ? await checkRecipient(ctx, address, binding) : undefined;
     if (existing) {
-      if (role && existing.subject) {
-        const profile = await ctx.db
-          .query("profiles")
-          .withIndex("byEmail", (q) => q.eq("email", address))
-          .unique();
-        if (profile?.subject !== existing.subject)
-          throw new ConvexError("Remove this address and add it again.");
-      }
+      if (role && existing.subject && recipient !== existing.subject)
+        throw new ConvexError("Remove this address and add it again.");
       if (!role) await ctx.db.delete(existing._id);
-      else await ctx.db.patch(existing._id, { role });
+      else await ctx.db.patch(existing._id, { role, subject: recipient });
     } else if (role) {
-      const profile = await ctx.db
-        .query("profiles")
-        .withIndex("byEmail", (q) => q.eq("email", address))
-        .unique();
-      if (profile?.subject === user) throw new ConvexError("You already own this document.");
-      await ctx.db.insert("grants", { document: id, email: address, role, subject: profile?.subject });
+      if (recipient === user) throw new ConvexError("You already own this document.");
+      await ctx.db.insert("grants", { document: id, email: address, role, subject: recipient });
     }
   },
 });
@@ -254,10 +256,12 @@ export const organize = mutation({
       .query("preferences")
       .withIndex("bySubject", (q) => q.eq("subject", user).eq("document", id))
       .unique();
+    if (folder && folder.trim().length > 60)
+      throw new ConvexError("Folder names can have up to 60 characters.");
     const fields = {
       star: star ?? prior?.star ?? false,
       archived: archived ?? prior?.archived ?? false,
-      folder: folder?.trim().slice(0, 60) ?? prior?.folder ?? "",
+      folder: folder?.trim() ?? prior?.folder ?? "",
     };
     if (prior) await ctx.db.patch(prior._id, fields);
     else await ctx.db.insert("preferences", { subject: user, document: id, ...fields });

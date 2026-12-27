@@ -29,3 +29,12 @@ test("custom WorkOS cookies are cleared at the same domain and path", async () =
   expect(remove).toHaveBeenCalledWith({ name: "writing", domain: ".example.test", path: "/" });
   expect(remove).toHaveBeenCalledWith("ink-challenge");
 });
+
+test("local sign-out still completes during a WorkOS outage", async () => {
+  vi.stubEnv("WORKOS_COOKIE_NAME", undefined);
+  vi.stubEnv("WORKOS_COOKIE_DOMAIN", undefined);
+  revoke.mockRejectedValueOnce(new Error("offline"));
+  await endSession();
+  for (const key of ["wos-session", "workos-access-token", "ink-login", "ink-challenge"])
+    expect(remove).toHaveBeenCalledWith(key);
+});

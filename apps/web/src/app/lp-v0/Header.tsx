@@ -41,7 +41,7 @@ export function Header() {
   return (
     <header className={styles.header} data-shown={shown} data-position={position} inert={!shown}>
       <a href="#top" onClick={e=>{e.preventDefault();goTo("top")}} aria-label="inkwrite home"><Wordmark solid/></a>
-      <a href={process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI ? "/docs" : "/playground"}>start writing <Arrow/></a>
+      <a href={process.env.NEXT_PUBLIC_CLOUD_ENABLED === "true" ? "/docs" : "/playground"}>start writing <Arrow/></a>
     </header>
   );
 }

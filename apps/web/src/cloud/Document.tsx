@@ -108,7 +108,13 @@ function Sync({ file }: { file: OpenDocument }) {
   const extension = useMemo(() => sync.extension && batchUpdates(sync.extension), [sync.extension]);
   if (!extension || !sync.initialContent) return <Pending />;
   return (
-    <Writing file={file} initial={sync.initialContent as JSONContent} extension={extension} failed={failed} />
+    <Writing
+      file={file}
+      initial={sync.initialContent as JSONContent}
+      extension={extension}
+      failed={failed}
+      setFailed={setFailed}
+    />
   );
 }
 
@@ -117,11 +123,13 @@ function Writing({
   initial,
   extension,
   failed,
+  setFailed,
 }: {
   file: OpenDocument;
   initial: JSONContent;
   extension?: AnyExtension;
   failed: boolean;
+  setFailed?: (failed: boolean) => void;
 }) {
   const { user } = useAuth();
   const name = useQuery(api.users.myName);
@@ -195,7 +203,15 @@ function Writing({
   }, [initial, editor, readOnly]);
   useEffect(() => {
     if (!editor || readOnly) return;
-    const status = () => setPending(!!sendableSteps(editor.state));
+    let version = getVersion(editor.state);
+    const status = () => {
+      const next = getVersion(editor.state);
+      const unsaved = !!sendableSteps(editor.state);
+      setPending(unsaved);
+      // A cursor move or a remote edit with local steps pending is not a successful retry.
+      if (next > version && !unsaved) setFailed?.(false);
+      version = next;
+    };
     editor.on("transaction", status);
     status();
     const find = (e: KeyboardEvent) => {
@@ -209,7 +225,7 @@ function Writing({
       editor.off("transaction", status);
       window.removeEventListener("keydown", find);
     };
-  }, [editor, readOnly]);
+  }, [editor, readOnly, setFailed]);
   const state = failed
     ? "Sync error"
     : !connection.isWebSocketConnected

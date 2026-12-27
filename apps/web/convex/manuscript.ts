@@ -65,7 +65,10 @@ export const manuscript = new Schema({
       group: "block",
       code: true,
       defining: true,
-      attrs: { language: { default: "plaintext" }, wrapped: { default: true } },
+      attrs: {
+        language: { default: "plaintext", validate: "string|null" },
+        wrapped: { default: true, validate: "boolean" },
+      },
     },
     image: {
       group: "block",

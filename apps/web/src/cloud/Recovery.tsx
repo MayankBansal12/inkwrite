@@ -75,11 +75,15 @@ export function Recovery({ editor, account, file }: { editor: Editor; account: s
         }
       }
     }
+    function restorePending(event: StorageEvent) {
+      if ((event.key === slot || event.key === null) && event.newValue === null && pending) save();
+    }
     const hide = () => {
       if (document.hidden) save();
     };
     editor.on("transaction", onChange);
     window.addEventListener("pagehide", save);
+    window.addEventListener("storage", restorePending);
     document.addEventListener("visibilitychange", hide);
     return () => {
       // Layout cleanup runs before the child editor can discard its view.
@@ -87,6 +91,7 @@ export function Recovery({ editor, account, file }: { editor: Editor; account: s
       window.clearTimeout(timer);
       editor.off("transaction", onChange);
       window.removeEventListener("pagehide", save);
+      window.removeEventListener("storage", restorePending);
       document.removeEventListener("visibilitychange", hide);
     };
   }, [key, editor]);
@@ -125,6 +130,7 @@ export function Drafts({ account, file }: { account: string; file: string }) {
   const prefix = "inkwrite.pending/" + account + "/" + file;
   const [selected, select] = useState("");
   const [drafts, setDrafts] = useState<string[]>([]);
+  const [notice, setNotice] = useState("");
   const preview = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     function conflict(event: Event) {
@@ -133,15 +139,25 @@ export function Drafts({ account, file }: { account: string; file: string }) {
       setDrafts((previous) => [copy, ...previous.filter((k) => k !== copy)]);
       select(copy);
     }
+    function refresh(event: StorageEvent) {
+      // Do not surface new slots from other active editing sessions.
+      if (event.key === null || event.key === prefix || event.key.startsWith(prefix + "/")) {
+        setDrafts((previous) => previous.filter((key) => readDraft(key) !== null));
+      }
+    }
+    window.addEventListener("storage", refresh);
     window.addEventListener("inkwrite:draft", conflict);
     try {
       setDrafts(Object.keys(storage()).filter((k) => k === prefix || k.startsWith(prefix + "/")));
     } catch {
       /* Storage disabled */
     }
-    return () => window.removeEventListener("inkwrite:draft", conflict);
+    return () => {
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener("inkwrite:draft", conflict);
+    };
   }, [prefix]);
-  const key = drafts.includes(selected) ? selected : drafts[0];
+  const key = drafts.includes(selected) && readDraft(selected) ? selected : drafts.find(readDraft);
   if (!key) return null;
   const json = readDraft(key);
   if (!json) return null;
@@ -178,6 +194,7 @@ export function Drafts({ account, file }: { account: string; file: string }) {
         >
           {text}
         </article>
+        {notice && <p role="alert">{notice}</p>}
         <footer>
           <button className="cloud-button" onClick={() => preview.current?.close()}>
             Keep draft
@@ -198,9 +215,20 @@ export function Drafts({ account, file }: { account: string; file: string }) {
           <button
             className="cloud-button"
             onClick={() => {
-              storage().removeItem(key);
-              preview.current?.close();
-              setDrafts(drafts.filter((item) => item !== key));
+              try {
+                const current = storage().getItem(key);
+                if (current !== null && current !== json) {
+                  setDrafts([...drafts]);
+                  setNotice("This draft changed in another tab. Review the latest copy first.");
+                  return;
+                }
+                storage().removeItem(key);
+                setNotice("");
+                preview.current?.close();
+                setDrafts((items) => items.filter((item) => item !== key));
+              } catch {
+                setNotice("Couldn’t discard this draft. Check browser storage and try again.");
+              }
             }}
           >
             Discard draft

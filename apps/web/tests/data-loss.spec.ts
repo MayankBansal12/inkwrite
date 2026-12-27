@@ -374,3 +374,28 @@ test("a pre-cut version survives an interrupted history write and replays only o
   await button(p,"Restore this version").click();
   await expect(prose(p)).toContainText(cut);
 });
+
+test("opening cloud documents keeps unsaved local edits on write failure", async ({ page: p }) => {
+  await p.goto("/playground?start=blank");
+  await expect(prose(p)).toBeFocused();
+  await button(p, "Inkwrite").click();
+  const cloud = p.getByRole("menuitem", { name: "Cloud documents" });
+  await expect(p.getByRole("menuitem", { name: "New document" })).toBeVisible();
+  test.skip(!(await cloud.count()), "Cloud authentication is disabled");
+  await p.keyboard.press("Escape");
+  await prose(p).click();
+  await p.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function(value, key) {
+      const request = put.call(this, value, key);
+      if (key === "revision") request.onsuccess = () => this.transaction.abort();
+      return request;
+    };
+  });
+  await p.keyboard.insertText("Keep me here");
+  await button(p, "Inkwrite").click();
+  await cloud.click();
+  await expect(p.locator(".save-error")).toContainText("Please try again");
+  await expect(p).toHaveURL(/playground/);
+  await expect(prose(p)).toHaveText("Keep me here");
+});

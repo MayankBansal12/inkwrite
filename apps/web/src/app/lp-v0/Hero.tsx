@@ -126,7 +126,7 @@ export function Hero() {
       <Plane />
       <Cast />
       <p>an editor that makes you want to write</p>
-      <a className={styles.start} href={process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI ? "/docs" : "/playground"}>
+      <a className={styles.start} href={process.env.NEXT_PUBLIC_CLOUD_ENABLED === "true" ? "/docs" : "/playground"}>
         start writing <span><Arrow /></span>
       </a>
       <Demo />

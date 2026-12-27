@@ -1,5 +1,5 @@
 import { ConvexError } from "convex/values";
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useAuth } from "@workos-inc/authkit-nextjs/components";
 import { useEffect, useRef, useState } from "react";
@@ -19,7 +19,7 @@ const roles = [
 
 export function Share({ file, avatar, close }: { avatar?: number; file: OpenDocument; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const share = useMutation(api.documents.share);
+  const share = useAction(api.documents.share);
   const { user } = useAuth();
   const name = useQuery(api.users.myName);
   const [added, setAdded] = useState("");
