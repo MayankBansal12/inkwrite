@@ -2,11 +2,13 @@
 
 import { useEffect, useRef } from "react";
 import { useGaze } from "./gaze";
-import { Wordmark } from "./Wordmark";
+import { Character } from "./Character";
 import { motionAllowed } from "./motion";
+import styles from "./hero.module.css";
 
+/** Ink, sitting on the top edge of the demo film. */
 export function Cast() {
-  const root = useRef<HTMLHeadingElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   useGaze(root);
   useEffect(() => {
     const eyes = root.current!.querySelector<SVGGElement>("[data-eyes]")!;
@@ -23,5 +25,5 @@ export function Cast() {
     return () => clearTimeout(timer);
   }, []);
 
-  return <h1 ref={root} id="name"><Wordmark hero /></h1>;
+  return <div ref={root} className={styles.cast} aria-hidden="true"><Character hero /></div>;
 }

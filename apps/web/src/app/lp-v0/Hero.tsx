@@ -6,7 +6,7 @@ import desktopPreview from "./evening.json";
 import mobilePreview from "./evening-phone.json";
 import { Demo } from "./Demo";
 import { Cast } from "./Cast";
-import { Arrow } from "./Wordmark";
+import { Arrow, Wordmark } from "./Wordmark";
 import wide from "./evening.webp";
 import wide1440 from "./evening-1440.webp";
 import wide2160 from "./evening-2160.webp";
@@ -116,20 +116,26 @@ export function Hero() {
         <img src={wide.src} srcSet={wideSet} sizes="100vw" width={wide.width} height={wide.height} alt=""
           loading="eager" fetchPriority="high" decoding="async" style={{ color: "transparent" }} />
       </picture>
-      {/* A second crop continues the ruled paper below the phone horizon.
-          These are the same URLs the portrait painting has already fetched. */}
+      <Painting />
+      {/* A second crop carries the ruled paper on below the painting.
+          These are the same URLs the painting has already fetched. */}
       <picture className={styles.paper}>
         <source media={phoneMedia} srcSet={phoneSet} sizes="100vw" />
-        <img alt="" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" />
+        <img src={wide.src} srcSet={wideSet} sizes="100vw" width={wide.width} height={wide.height} alt="" decoding="async" />
       </picture>
-      <Painting />
       <Plane />
-      <Cast />
+      <div className={styles.intro}>
+      <h1 id="name"><Wordmark /></h1>
       <p>an editor that makes you want to write</p>
+      <p className={styles.detail}>write alone or together, with maths, sketches and models you can run.</p>
       <a className={styles.start} href={process.env.NEXT_PUBLIC_CLOUD_ENABLED === "true" ? "/docs" : "/playground"}>
         start writing <span><Arrow /></span>
       </a>
-      <Demo />
+      </div>
+      <div className={styles.film}>
+        <Cast />
+        <Demo />
+      </div>
     </section>
   );
 }

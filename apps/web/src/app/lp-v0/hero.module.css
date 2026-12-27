@@ -1,6 +1,10 @@
 .hero {
   --sheet:min(100vw - 64px,clamp(748px,86svh,960px));
-  padding:clamp(40px,5.5svh,72px) 0 clamp(64px,6vw,112px);
+  /* The painting keeps its own proportions, so on a small tablet it is wider
+     than the page. From 961px it is shifted (below) to keep the pencil in view. */
+  --h:78svh;
+  --w:max(100vw,var(--h)*1.76);
+  padding:0 0 clamp(64px,6vw,112px);
   position: relative;
   isolation: isolate;
   overflow: clip;
@@ -12,24 +16,36 @@
      frame, before the preview or the painting has decoded. */
   background: linear-gradient(#9dbaee 6.25%, #aec5f0 18.75%, #c2cfed 31.25%, #d7d6e4 43.75%, #eed8c3 56.25%, #e8d4bc 68.75%, #e2dad2 81.25%, #eee4d2 93.75%);
 }
-.hero > picture, .hero > picture img {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-}
-.paper { display:none; }
+.hero > picture { position:absolute; right:0; width:var(--w); z-index:-1; }
+.hero > picture img { position:absolute; inset:0; width:100%; height:100%; }
+.sky { top:0; height:var(--h); }
+/* Only the painting's last stretch, from bare paper to the next band's tone. */
+.paper { top:calc(var(--h) - 190px); bottom:0; overflow:hidden; mask-image:linear-gradient(transparent,black 150px); }
+.hero > .paper img { top:auto; height:420%; }
 .sky { background: var(--landscape) center / 100% 100%; }
+/* The name keeps the first screen; the film starts a little below its middle. */
+.intro {
+  box-sizing:border-box;
+  min-height:55svh;
+  padding:48px 0 54px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+}
 .hero h1 { margin:0; }
-.hero h1 svg { display:block; width:clamp(330px,34vw,560px); }
-.hero h1 :is([data-dot],[data-eyes]) { transform-box:fill-box; transform-origin:center; }
-.hero h1 [data-dot] { transform-origin:center bottom; }
+.hero h1 svg { display:block; width:min(58vw,600px); }
 .hero p {
-  margin:6px 16px 0;
-  font:400 clamp(24px,2.35vw,38px)/1.2 Syahi,sans-serif;
+  margin:20px 16px 0;
+  font:400 clamp(24px,2.92vw,42px)/1.25 Syahi,sans-serif;
   text-wrap:balance;
 }
+.hero .detail { margin-top:12px; font:400 18px/24px "Syahi Solid",sans-serif; color:#474858; }
+.film { position:relative; display:flex; flex-direction:column; align-items:center; width:100%; }
+/* Ink sits on the film's top right corner. */
+.cast { position:absolute; z-index:1; bottom:calc(100% - 9px); right:calc(50% - var(--sheet)/2 + 46px); height:92px; filter:drop-shadow(0 5px 4px #4a382f40); }
+.cast svg { display:block; height:100%; overflow:visible; }
+.cast svg [data-eyes] { transform-box:fill-box; transform-origin:center; }
 @keyframes arrive {
   0% { transform:translateY(-120px); opacity:0; }
   55% { transform:translateY(3px) scale(1.13,.85); opacity:1; }
@@ -39,9 +55,9 @@
 .start {
   display: inline-flex;
   align-items: center;
-  margin-top:22px;
-  gap: 20px;
-  font-size: 19px;
+  margin-top:28px;
+  gap: 24px;
+  font-size: 22px;
   letter-spacing: -.02em;
   padding: 6px 6px 6px 24px;
   border: 1px solid var(--ink);
@@ -52,16 +68,16 @@
 .start span {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   background: var(--ink);
   color: var(--paper);
   border-radius: 50%;
 }
-.start svg { width: 20px; }
+.start svg { width: 23px; }
 .plane { position: absolute; width: 6.2%; left: 84.2%; top: 9.1%; }
 /* Round 9: the painting's moving layers sit on the still image. */
-.painting { position:absolute; inset:0; z-index:-1; overflow:hidden; isolation:isolate; pointer-events:none; }
+.painting { position:absolute; top:0; right:0; width:var(--w); height:var(--h); z-index:-1; overflow:hidden; isolation:isolate; pointer-events:none; }
 .painting i { position:absolute; display:block; inset:0; background:center / 100% 100% no-repeat; }
 .painting > div { position:absolute; inset:0; }
 .painting > div:not([data-ready]) { visibility:hidden; }
@@ -85,7 +101,7 @@
   50% { transform: translate(var(--drift,28px),-10px) rotate(2.5deg); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  :global(#top[data-painting]:not([data-seen])) .hero [data-dot] { animation:arrive 560ms 100ms cubic-bezier(.27,.15,.38,1) backwards; }
+  :global(#top[data-painting]:not([data-seen])) .cast { transform-origin:center bottom; animation:arrive 560ms 500ms cubic-bezier(.27,.15,.38,1) backwards; }
   .plane { animation: drift 14s ease-in-out infinite; }
   .painting[data-awake] .clouds { animation: clouds 40s ease-in-out infinite; }
   .painting[data-awake] .panes { animation: window-light 20s ease-in-out infinite; }
@@ -98,32 +114,21 @@
 @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
   .start:hover span { transform: translateY(2px); }
 }
-/* Shift the wide painting and its animation together so the pencil lands
-   between the film and the left edge. On small tablets it sits behind the film. */
+/* Wide enough that the pencil lands between the film and the left edge. */
 @media (min-width: 961px) {
-  .hero .sky,.painting { left:auto; right:0; width:calc(95% + var(--sheet)*.315); }
+  .hero { --w:calc(95vw + var(--sheet)*.315); --h:calc(var(--w)*.57); }
 }
 @media (max-width: 650px) {
-  .hero { padding:36px 0 48px; }
-  .hero .sky,.painting {
-    height:min(365px,calc(300px + 17vw));
-    mask-image:linear-gradient(black 80%,transparent 100%);
-  }
-  .hero .paper {
-    display:block;
-    top:auto;
-    height:calc(100% - 250px);
-    overflow:hidden;
-    mask-image:linear-gradient(transparent,black 50px);
-  }
-  .hero .paper img {
-    top:auto;
-    height:335%;
-  }
+  .hero { --sheet:min(100vw - 28px,438px); --w:100vw; --h:164vw; padding:0 0 48px; }
+  .intro { min-height:53svh; padding:32px 0 44px; }
+  .cast { height:66px; bottom:calc(100% - 7px); right:calc(50% - var(--sheet)/2 + 20px); }
+  .paper { top:calc(var(--h) - 130px); mask-image:linear-gradient(transparent,black 110px); }
+  .hero > .paper img { height:335%; }
   .sky { background-image:var(--portrait); }
   .hero { background: linear-gradient(#a2bdef 6.25%, #b3c8f2 18.75%, #c7d1f0 31.25%, #e8d2c7 43.75%, #f1dcbc 56.25%, #e1d6c4 68.75%, #eae0d0 81.25%, #ece1cd 93.75%); }
   .hero h1 svg { width:min(72vw,310px); }
-  .hero p { font-size:23px; margin-top:10px; max-width:286px; }
+  .hero p { font-size:23px; margin-top:14px; max-width:286px; }
+  .hero .detail { font-size:16px; line-height:22px; max-width:310px; }
   .start { margin-top:18px; font-size:17px; padding:5px 5px 5px 17px; gap:15px; }
   .start span { width:34px; height:34px; }
   .start svg { width:19px; }

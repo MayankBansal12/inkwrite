@@ -1,7 +1,7 @@
 .sheet {
   position:relative;
   width:var(--sheet);
-  margin:30px 0 0;
+  margin:0;
   padding:0 9px;
   border:1px solid #69533540;
   border-radius:19px;
@@ -89,7 +89,7 @@
   .bar .toggle:hover { color:white; }
 }
 @media(max-width:650px) {
-  .sheet { width:min(100% - 28px,438px); margin-top:26px; padding:0 6px; border-radius:15px; }
+  .sheet { width:min(100% - 28px,438px); padding:0 6px; border-radius:15px; }
   .bar { padding:4px 0 9px; gap:5px; font-size:14px; line-height:18px; min-height:61px; }
   .bar time { display:none; }
   .bar button:last-of-type { margin-left:auto; }

@@ -281,7 +281,9 @@ for (const width of [1440, 390]) {
     await page.goto("/lp-v0");
     const demo = page.getByRole("figure", { name: "Inkwrite demo" });
     const film = demo.locator("video");
-    await expect(film).toBeInViewport({ ratio: .75 });
+    // The name has the first screen: the film starts below its middle.
+    expect((await demo.boundingBox())!.y).toBeGreaterThan(844 / 2);
+    await expect(film).toBeInViewport({ ratio: .4 });
     await expect.poll(() => film.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
     await expect(film).toHaveJSProperty("muted", true);
     await expect(film).toHaveAttribute("src", width === 390 ? /demo-phone/ : /demo\./);
