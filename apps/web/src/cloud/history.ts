@@ -172,11 +172,18 @@ export function replayHistory(head: Node, version: number, load: (through: numbe
     }
     return result;
   }
-  return async (selected: number, compare: number) => {
+  return async (selected: number, compare: number, cancelled = () => false) => {
     const high = Math.max(selected, compare);
     let start = version;
     for (const n of checkpoints.keys()) if (n >= high && n < start) start = n;
-    const result = await review(checkpoints.get(start) ?? head, start, selected, compare, read, (n, doc) => {
+    // A page can still be useful to another seek after this one is abandoned.
+    async function readActive(after: number, through: number) {
+      if (cancelled()) throw Error("Seek cancelled");
+      const page = await read(after, through);
+      if (cancelled()) throw Error("Seek cancelled");
+      return page;
+    }
+    const result = await review(checkpoints.get(start) ?? head, start, selected, compare, readActive, (n, doc) => {
       checkpoints.set(n, doc);
       if (checkpoints.size > 96) checkpoints.delete(checkpoints.keys().next().value!);
     });

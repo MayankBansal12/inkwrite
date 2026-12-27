@@ -23,6 +23,16 @@ test("replays share in-flight reads across seeks and keep comparisons chronologi
   expect((await replay(7, 1)).target.textContent).toBe("abcdef");
   expect(query).toHaveBeenCalledTimes(2);
   await expect(replayHistory(state.doc, 7, async () => batches.slice(1))(6, 4)).rejects.toThrow();
+
+  query.mockClear();
+  const seek = replayHistory(state.doc, 7, query);
+  let cancelled = false;
+  const abandoned = seek(1, 7, () => cancelled);
+  const active = seek(6, 5);
+  cancelled = true;
+  await expect(abandoned).rejects.toThrow("Seek cancelled");
+  expect((await active).target.textContent).toBe("abcde");
+  expect(query).toHaveBeenCalledTimes(1);
 });
 
 test("word deltas count replacements and omit oversized comparisons", () => {

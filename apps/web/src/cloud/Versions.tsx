@@ -142,7 +142,7 @@ export function Versions({
         doc.check();
         setPreview({ at, key, target: doc, parts: [], contributors: [], changed: false });
       } else {
-        const result = await replay(target, compareTo);
+        const result = await replay(target, compareTo, () => cancelled);
         if (!cancelled) setPreview({ at, key, ...result });
       }
     }

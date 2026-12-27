@@ -90,7 +90,10 @@ async function readHistory(id:string, doc: JSONContent) {
       const blocks = copy.content?.map(block => plainText(block)) ?? [];
       if (newer.id.startsWith("writing-") && !newer.draft) {
         const changed = newerBlocks.findIndex((line, i) => line !== blocks[i]);
-        newer.index = changed < 0 || blocks[changed + 1] === newerBlocks[changed] ? undefined : changed;
+        const removed = blocks.length - newerBlocks.length;
+        const deletion = changed >= 0 && removed > 0 &&
+          newerBlocks.slice(changed).every((line, i) => line === blocks[changed + removed + i]);
+        newer.index = changed < 0 || deletion ? undefined : changed;
       }
       newerBlocks = blocks;
       newer = { ...entry, draft, words: wordCount(older) };
