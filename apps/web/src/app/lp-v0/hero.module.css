@@ -31,11 +31,12 @@
   letter-spacing: -.025em;
 }
 .hero .detail {
+  font-family: "Syahi Solid", sans-serif;
   font-size: 18px;
   color: #474858;
   line-height: 24px;
   margin: 12px 20px 0;
-  letter-spacing: -.01em;
+  letter-spacing: 0;
   text-wrap: balance;
 }
 .actions {

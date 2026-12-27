@@ -24,8 +24,7 @@ export function ambientAllowed() {
 }
 
 /**
- * The hero's first-load dissolve is an animated image (16 frames, 40 ms
- * apart) that starts with the first paint; resolve once it has finished.
+ * Allow the wordmark fade to finish before clearing the first-visit state.
  */
 export function dissolveDone() {
   const paint = performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? performance.now();
