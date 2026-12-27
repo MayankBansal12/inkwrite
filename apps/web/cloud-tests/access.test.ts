@@ -509,3 +509,23 @@ test("folder names cannot collide by truncation and metadata preserves emoji bou
   });
   expect(await owner.query(api.documents.list)).toMatchObject([{ title: automatic, preview }]);
 });
+
+test("registration between lookup and write requires re-verification for both kinds of access", async () => {
+  const { t, owner, guest, id } = await setup();
+  const space = await owner.mutation(api.spaces.create, { name: "Team" });
+  for (const target of [id, space])
+    expect(await owner.query(internal.users.candidate, { target, address: email })).toBeNull();
+  await t.mutation(internal.users.register, { subject: "bob", name: "Bob", email });
+  await expect(owner.mutation(internal.documents.applyShare, { id, email, role: "viewer" })).rejects.toThrow(
+    "Address changed",
+  );
+  await expect(owner.mutation(internal.spaces.applyInvite, { space, email })).rejects.toThrow(
+    "Address changed",
+  );
+  expect((await owner.query(api.documents.open, { key: id }))!.grants).toHaveLength(0);
+  expect((await owner.query(api.spaces.list)).find((s) => s.id === space)!.members).toHaveLength(0);
+  await owner.action(api.documents.share, { id, email, role: "viewer" });
+  await owner.action(api.spaces.invite, { space, email });
+  expect(await guest.query(api.documents.open, { key: id })).toMatchObject({ permission: "viewer" });
+  expect(await guest.query(api.spaces.list)).toHaveLength(2);
+});

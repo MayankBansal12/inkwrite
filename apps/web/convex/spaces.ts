@@ -2,7 +2,7 @@ import { internal } from "./_generated/api";
 import { ConvexError, v } from "convex/values";
 import { action, internalMutation, mutation, query } from "./_generated/server";
 import { removeMember } from "./membership";
-import { checkRecipient, identify, normalizeAddress, verifiedRecipient } from "./users";
+import { checkRecipient, identify, lookupRecipient, normalizeAddress, recipientBinding } from "./users";
 
 export const list = query({
   args: {},
@@ -65,14 +65,14 @@ const inviteArgs = { space: v.id("spaces"), email: v.string(), remove: v.optiona
 export const invite = action({
   args: inviteArgs,
   handler: async (ctx, args): Promise<void> => {
-    const recipient = !args.remove ? await verifiedRecipient(ctx, args.space, args.email) : undefined;
-    await ctx.runMutation(internal.spaces.applyInvite, { ...args, recipient });
+    const binding = !args.remove ? await lookupRecipient(ctx, args.space, args.email) : undefined;
+    await ctx.runMutation(internal.spaces.applyInvite, { ...args, binding });
   },
 });
 
 export const applyInvite = internalMutation({
-  args: { ...inviteArgs, recipient: v.optional(v.string()) },
-  handler: async (ctx, { recipient, space, email, remove }) => {
+  args: { ...inviteArgs, binding: recipientBinding },
+  handler: async (ctx, { binding, space, email, remove }) => {
     const owner = await identify(ctx);
     const team = await ctx.db.get(space);
     if (!team || team.personal || team.owner !== owner)
@@ -88,7 +88,7 @@ export const applyInvite = internalMutation({
       return;
     }
     if (existing) throw new ConvexError("This address has already been invited.");
-    await checkRecipient(ctx, address, recipient);
+    const recipient = await checkRecipient(ctx, address, binding);
     if (recipient === owner) throw new ConvexError("You already own this workspace.");
     await ctx.db.insert("members", { space, email: address, subject: recipient, accepted: false });
   },

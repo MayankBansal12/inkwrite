@@ -1,5 +1,5 @@
 import { truncate } from "../src/lib/truncate";
-import { v, ConvexError } from "convex/values";
+import { v, ConvexError, type Infer } from "convex/values";
 import {
   action,
   mutation,
@@ -69,28 +69,34 @@ export const candidate = internalQuery({
   },
 });
 
+export const recipientBinding = v.optional(v.object({ subject: v.string(), verified: v.boolean() }));
+
 // An unrecognized or reassigned address stays pending until a verified sign-in.
-export async function verifiedRecipient(
+export async function lookupRecipient(
   ctx: ActionCtx,
   target: Id<"documents"> | Id<"spaces">,
   email: string,
-): Promise<string | undefined> {
+): Promise<Infer<typeof recipientBinding>> {
   const address = normalizeAddress(email);
   const subject = await ctx.runQuery(internal.users.candidate, { target, address });
   if (!subject) return;
   const account = await workOSAccount(subject);
-  if (account?.email === address) return subject;
+  return { subject, verified: account?.email === address };
 }
 
 // Repeat the profile check in the write transaction in case a concurrent
-// sign-in changed the binding during the WorkOS request.
-export async function checkRecipient(ctx: MutationCtx, address: string, subject?: string) {
-  if (!subject) return;
+// sign-in changed the binding, including registration of a missing profile.
+export async function checkRecipient(
+  ctx: MutationCtx,
+  address: string,
+  binding: Infer<typeof recipientBinding>,
+) {
   const profile = await ctx.db
     .query("profiles")
     .withIndex("byEmail", (q) => q.eq("email", address))
     .unique();
-  if (profile?.subject !== subject) throw new ConvexError("Address changed. Try again.");
+  if (profile?.subject !== binding?.subject) throw new ConvexError("Address changed. Try again.");
+  return binding?.verified ? binding.subject : undefined;
 }
 
 // A verified address can change owners. Expire bound invitations and grants

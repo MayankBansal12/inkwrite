@@ -4,7 +4,7 @@ import { ProsemirrorSync } from "@convex-dev/prosemirror-sync";
 import { components, internal } from "./_generated/api";
 import { action, internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import type { Id, Doc } from "./_generated/dataModel";
-import { checkRecipient, identify, normalizeAddress, verifiedRecipient } from "./users";
+import { checkRecipient, identify, lookupRecipient, normalizeAddress, recipientBinding } from "./users";
 import { member, personal } from "./membership";
 import { scenes } from "../src/editor/examples";
 import { manuscript } from "./manuscript";
@@ -203,17 +203,17 @@ const shareArgs = {
 export const share = action({
   args: shareArgs,
   handler: async (ctx, args): Promise<void> => {
-    const recipient =
+    const binding =
       !args.team && args.role && args.email !== undefined
-        ? await verifiedRecipient(ctx, args.id, args.email)
+        ? await lookupRecipient(ctx, args.id, args.email)
         : undefined;
-    await ctx.runMutation(internal.documents.applyShare, { ...args, recipient });
+    await ctx.runMutation(internal.documents.applyShare, { ...args, binding });
   },
 });
 
 export const applyShare = internalMutation({
-  args: { ...shareArgs, recipient: v.optional(v.string()) },
-  handler: async (ctx, { recipient, id, email, role, team, grant }) => {
+  args: { ...shareArgs, binding: recipientBinding },
+  handler: async (ctx, { binding, id, email, role, team, grant }) => {
     const { user, doc } = await authorize(ctx, id, "owner");
     if (team) {
       if (
@@ -230,7 +230,7 @@ export const applyShare = internalMutation({
       .withIndex("byDocument", (q) => q.eq("document", id).eq("email", address))
       .unique();
     if (grant && grant !== existing?._id) throw new ConvexError("Access changed. Add this address again.");
-    if (role) await checkRecipient(ctx, address, recipient);
+    const recipient = role ? await checkRecipient(ctx, address, binding) : undefined;
     if (existing) {
       if (role && existing.subject && recipient !== existing.subject)
         throw new ConvexError("Remove this address and add it again.");
