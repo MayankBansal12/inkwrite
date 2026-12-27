@@ -1,15 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-27 0 210 210">
   <style>
-    path { fill: #2b2f8f }
-    g { fill: #fbf6ea }
+    path { fill:#23265f }
+    g { fill:#fbf6ea }
     @media (prefers-color-scheme: dark) {
-      path { fill: #b5b9ff }
-      g { fill: #202136 }
+      path { fill:#b5b9ff }
+      g { fill:#202136 }
     }
   </style>
-  <path d="M9.55.35Q10.45-.3 10.55.9C10.8 4 14.75 6.9 14.75 10.65C14.75 13.8 11.95 16 8 16S1.25 13.8 1.25 10.7C1.25 7.2 6.15 2.9 9.55.35Z"/>
+  <path d="M98 1 Q104 0 103 12 Q103 29 113 47 Q119 61 130 75 C142 94 156 117 155 140 Q156 162 140 182 Q123 202 99 206 Q77 212 55 207 Q37 204 22 191 C9 178 1 164 1 143 Q0 123 13 102 Q23 85 40 66 Q59 44 66 32 Q86 6 98 1Z"/>
   <g>
-    <ellipse cx="8" cy="9" rx="1" ry="1.3"/>
-    <ellipse cx="11.5" cy="9" rx="1" ry="1.3"/>
+    <rect x="83.75" y="100.5" width="12.5" height="33" rx="4.5"/>
+    <rect x="115.75" y="100.5" width="12.5" height="33" rx="4.5"/>
   </g>
 </svg>

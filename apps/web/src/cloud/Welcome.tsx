@@ -143,6 +143,7 @@ export default function Welcome({
           {sent && !link && (
             <button
               className="welcome-back"
+              disabled={busy}
               onClick={() => {
                 setSent(false);
                 fail("");
@@ -194,6 +195,7 @@ export default function Welcome({
             {link ? null : sent ? (
               <input
                 ref={field}
+                disabled={busy}
                 className="welcome-code"
                 type="text"
                 inputMode="numeric"
@@ -211,6 +213,7 @@ export default function Welcome({
                 <input
                   required
                   type="email"
+                  disabled={busy}
                   name="email"
                   autoComplete="email"
                   aria-label="Email address"
@@ -230,6 +233,7 @@ export default function Welcome({
           {link ? (
             <button
               className="welcome-back"
+              disabled={busy}
               onClick={() => {
                 setLink("");
                 setSent(false);

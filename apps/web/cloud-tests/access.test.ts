@@ -1,6 +1,6 @@
 import { convexTest } from "convex-test";
 import sync from "@convex-dev/prosemirror-sync/test";
-import { expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Transform } from "@tiptap/pm/transform";
 import { review } from "../src/cloud/history";
 import { manuscript } from "../convex/manuscript";
@@ -24,6 +24,46 @@ async function setup() {
   return { t, owner, guest, id };
 }
 const email = "bob@example.test";
+beforeEach(() => {
+  vi.stubGlobal("fetch", async (url: string) => {
+    const id = url.split("/").pop();
+    return Response.json({ id, email_verified: true, email: id === "alice" ? "alice@example.test" : email });
+  });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+test("a cached profile cannot claim new shares or invitations after losing its address", async () => {
+  const { t, owner, guest, id } = await setup();
+  await t.mutation(internal.users.register, { subject: "bob", name: "Bob", email });
+  vi.stubGlobal("fetch", async () =>
+    Response.json({ id: "bob", email_verified: true, email: "new@example.test" }),
+  );
+  const space = await owner.mutation(api.spaces.create, { name: "Team" });
+  await owner.action(api.spaces.invite, { space, email });
+  await owner.action(api.documents.share, { id, email, role: "editor" });
+  expect(await guest.query(api.documents.open, { key: id })).toBeNull();
+  expect(await guest.query(api.spaces.list)).toHaveLength(1);
+  await expect(guest.mutation(api.spaces.respond, { space, accept: true })).rejects.toThrow();
+  await t.mutation(internal.users.register, { subject: "carol", name: "Carol", email });
+  const next = t.withIdentity({ subject: "carol" });
+  expect(await next.query(api.documents.open, { key: id })).toMatchObject({ permission: "editor" });
+  expect(await next.query(api.spaces.list)).toHaveLength(2);
+});
+
+test("a stale member removal cannot remove a replacement invitation", async () => {
+  const { owner } = await setup();
+  const space = await owner.mutation(api.spaces.create, { name: "Team" });
+  await owner.action(api.spaces.invite, { space, email });
+  const remove = (await owner.query(api.spaces.list)).find((s) => s.id === space)!.members[0].id;
+  await owner.action(api.spaces.invite, { space, email, remove });
+  await owner.action(api.spaces.invite, { space, email });
+  await expect(owner.action(api.spaces.invite, { space, email, remove })).rejects.toThrow(
+    "Membership changed",
+  );
+});
+
 test("private by default, including snapshots, steps and live presence", async () => {
   const { t, guest, id } = await setup();
   await expect(t.query(api.documents.list)).rejects.toThrow();
@@ -31,12 +71,12 @@ test("private by default, including snapshots, steps and live presence", async (
   await expect(guest.query(api.writing.getSnapshot, { id })).rejects.toThrow();
   await expect(guest.query(api.writing.getSteps, { id, version: 1 })).rejects.toThrow();
   await expect(guest.query(api.presence.peers, { id })).rejects.toThrow();
-  await expect(guest.mutation(api.documents.share, { id, role: "editor" })).rejects.toThrow();
+  await expect(guest.action(api.documents.share, { id, role: "editor" })).rejects.toThrow();
 });
 
 test("pending grant requires verified registration, viewers cannot mutate, revocation cuts off sync", async () => {
   const { t, owner, guest, id } = await setup();
-  await owner.mutation(api.documents.share, { id, email: email.toUpperCase(), role: "viewer" });
+  await owner.action(api.documents.share, { id, email: email.toUpperCase(), role: "viewer" });
   await t.mutation(internal.users.register, { subject: "bob", name: "Bob" });
   expect(await guest.query(api.documents.list)).toHaveLength(0);
   await t.mutation(internal.users.register, { subject: "bob", name: "Bob", email });
@@ -53,16 +93,16 @@ test("pending grant requires verified registration, viewers cannot mutate, revoc
   await expect(
     guest.mutation(api.writing.submitSteps, { id, version: 1, steps: ["{}"], clientId: 1 }),
   ).rejects.toThrow();
-  await owner.mutation(api.documents.share, { id, email, role: "editor" });
+  await owner.action(api.documents.share, { id, email, role: "editor" });
   await guest.mutation(api.documents.rename, { id, title: "Renamed" });
-  await expect(guest.mutation(api.documents.share, { id, role: "editor" })).rejects.toThrow();
-  await owner.mutation(api.documents.share, { id, email, role: null });
+  await expect(guest.action(api.documents.share, { id, role: "editor" })).rejects.toThrow();
+  await owner.action(api.documents.share, { id, email, role: null });
   await expect(guest.query(api.writing.latestVersion, { id })).rejects.toThrow();
 });
 
 test("simultaneous writers receive competing steps and converge after rebasing", async () => {
   const { t, owner, guest, id } = await setup();
-  await owner.mutation(api.documents.share, { id, role: "editor" });
+  await owner.action(api.documents.share, { id, role: "editor" });
   await expect(t.query(api.writing.latestVersion, { id })).rejects.toThrow();
   const step = (from: number, text: string) =>
     JSON.stringify({ stepType: "replace", from, to: from, slice: { content: [{ type: "text", text }] } });
@@ -82,7 +122,7 @@ test("simultaneous writers receive competing steps and converge after rebasing",
       steps: [first, second],
       version: 3,
     });
-  await owner.mutation(api.documents.share, { id, role: null });
+  await owner.action(api.documents.share, { id, role: null });
   expect(await guest.query(api.documents.open, { key: id })).toBeNull();
 });
 
@@ -90,11 +130,11 @@ test("personal workspace stays private, team access requires joining and ends on
   const { t, owner, guest } = await setup();
   const personal = (await owner.query(api.spaces.list))[0];
   expect(personal.personal).toBe(true);
-  await expect(owner.mutation(api.spaces.invite, { space: personal.id, email })).rejects.toThrow();
+  await expect(owner.action(api.spaces.invite, { space: personal.id, email })).rejects.toThrow();
   const space = await owner.mutation(api.spaces.create, { name: "Engineering" });
   const id = await owner.mutation(api.documents.create, { space });
-  await owner.mutation(api.spaces.invite, { space, email });
-  await owner.mutation(api.documents.share, { id, team: true, role: "editor" });
+  await owner.action(api.spaces.invite, { space, email });
+  await owner.action(api.documents.share, { id, team: true, role: "editor" });
   await t.mutation(internal.users.register, { subject: "bob", name: "Bob", email });
   expect(await guest.query(api.spaces.list)).toHaveLength(2);
   expect(await guest.query(api.documents.open, { key: id })).toBeNull();
@@ -105,9 +145,10 @@ test("personal workspace stays private, team access requires joining and ends on
   await guest.mutation(api.documents.organize, { id, star: true, folder: "Notes" });
   expect((await owner.query(api.documents.list)).find((f) => f.id === id)?.star).toBe(false);
   const own = await guest.mutation(api.documents.create, { space });
-  await guest.mutation(api.documents.share, { id: own, team: true, role: "viewer" });
+  await guest.action(api.documents.share, { id: own, team: true, role: "viewer" });
   expect(await owner.query(api.documents.open, { key: own })).toMatchObject({ permission: "viewer" });
-  await owner.mutation(api.spaces.invite, { space, email, remove: true });
+  const remove = (await owner.query(api.spaces.list)).find((s) => s.id === space)!.members[0].id;
+  await owner.action(api.spaces.invite, { space, email, remove });
   expect(await owner.query(api.documents.open, { key: own })).toBeNull();
   const home = (await guest.query(api.spaces.list))[0];
   expect(await guest.query(api.documents.list)).toMatchObject([{ id: own, space: home.id }]);
@@ -130,7 +171,7 @@ test("a viewer receives live content without deleted passages, deltas or previou
   });
   await owner.mutation(api.writing.submitSnapshot, { id, version: 2, content });
   await write(2, { stepType: "replace", from: 1, to: 8 });
-  await owner.mutation(api.documents.share, { id, role: "viewer" });
+  await owner.action(api.documents.share, { id, role: "viewer" });
   const current = await guest.query(api.writing.getSnapshot, { id });
   expect(current).toMatchObject({ version: 3 });
   expect(current.content).not.toContain("private");
@@ -163,29 +204,29 @@ test("future versions, invalid steps and conflicting snapshots never overwrite a
 test("verified email changes expire grants and team invitations without transferring them", async () => {
   const { t, owner, guest, id } = await setup();
   await t.mutation(internal.users.register, { subject: "bob", name: "Bob", email });
-  await owner.mutation(api.documents.share, { id, role: "viewer", email });
+  await owner.action(api.documents.share, { id, role: "viewer", email });
   const grant = (await owner.query(api.documents.open, { key: id }))!.grants[0].id;
   const space = await owner.mutation(api.spaces.create, { name: "Team" });
-  await owner.mutation(api.spaces.invite, { space, email });
+  await owner.action(api.spaces.invite, { space, email });
   await t.mutation(internal.users.register, { subject: "bob", name: "Bob" });
   await t.mutation(internal.users.register, { subject: "carol", name: "Carol", email });
   const next = t.withIdentity({ subject: "carol" });
-  await expect(owner.mutation(api.documents.share, { id, role: "editor", email, grant })).rejects.toThrow();
+  await expect(owner.action(api.documents.share, { id, role: "editor", email, grant })).rejects.toThrow();
   for (const account of [guest, next]) {
     expect(await account.query(api.documents.open, { key: id })).toBeNull();
     expect(await account.query(api.spaces.list)).toHaveLength(1);
   }
-  await owner.mutation(api.documents.share, { id, role: "viewer", email });
+  await owner.action(api.documents.share, { id, role: "viewer", email });
   expect(await next.query(api.documents.open, { key: id })).toMatchObject({ permission: "viewer" });
 });
 
 test("shared links appear only after opening and vanish again on revocation", async () => {
   const { owner, guest, id } = await setup();
-  await owner.mutation(api.documents.share, { id, role: "viewer" });
+  await owner.action(api.documents.share, { id, role: "viewer" });
   expect(await guest.query(api.documents.list)).toHaveLength(0);
   await guest.mutation(api.documents.organize, { id });
   expect(await guest.query(api.documents.list)).toMatchObject([{ id, shared: true }]);
-  await owner.mutation(api.documents.share, { id, role: null });
+  await owner.action(api.documents.share, { id, role: null });
   expect(await guest.query(api.documents.list)).toHaveLength(0);
 });
 
@@ -200,11 +241,11 @@ test("display names survive reconnect and invitations and cursors do not disclos
   expect(await owner.query(api.users.myName)).toBe("Anya");
   await t.mutation(internal.users.register, { subject: "bob", name: "", email });
   const space = await owner.mutation(api.spaces.create, { name: "Writing" });
-  await owner.mutation(api.spaces.invite, { space, email });
+  await owner.action(api.spaces.invite, { space, email });
   const invite = (await guest.query(api.spaces.list)).find((s) => s.id === space);
   expect(invite?.inviter).toBe("Anya");
   expect(JSON.stringify(invite)).not.toContain(account.email);
-  await owner.mutation(api.documents.share, { id, role: "viewer" });
+  await owner.action(api.documents.share, { id, role: "viewer" });
   await owner.mutation(api.presence.update, { id, anchor: 1, head: 1 });
   const peers = await guest.query(api.presence.peers, { id });
   expect(peers).toMatchObject([{ name: "Anya" }]);
@@ -223,7 +264,7 @@ async function historySetup() {
   const { t, owner, guest, id } = ctx;
   await t.mutation(internal.users.register, { subject: "alice", name: "Alice" });
   await t.mutation(internal.users.register, { subject: "bob", name: "Bob" });
-  await owner.mutation(api.documents.share, { id, role: "editor" });
+  await owner.action(api.documents.share, { id, role: "editor" });
   const write = (who: typeof owner, version: number, ...steps: string[]) =>
     who.mutation(api.writing.submitSteps, { id, version, clientId: 7, steps });
   const timeline = (cursor: string | null = null) =>
@@ -263,7 +304,7 @@ test("each accepted batch belongs to the authenticated editor and comparisons pr
   ]);
   expect((await review(doc, version, 4, 3, load)).target.textContent).toBe("Hello Bob");
   expect((await review(doc, version, 1, 5, load)).target.textContent).toBe("");
-  await owner.mutation(api.documents.share, { id, role: "viewer" });
+  await owner.action(api.documents.share, { id, role: "viewer" });
   await expect(guest.query(api.activity.changes, { id, after: 1, through: 5 })).rejects.toThrow();
   await expect(
     guest.query(api.activity.timeline, { id, paginationOpts: { numItems: 20, cursor: null } }),
@@ -320,7 +361,7 @@ test("pre-tracking checkpoint files remain available to editors only", async () 
   await write(owner, 1, replace(1, 1, "Hello"));
   expect(await owner.query(api.activity.history, { id })).toMatchObject([{ id: revision, version: 1 }]);
   expect(await guest.mutation(api.activity.version, { revision })).toBe(old);
-  await owner.mutation(api.documents.share, { id, role: "viewer" });
+  await owner.action(api.documents.share, { id, role: "viewer" });
   await expect(guest.mutation(api.activity.version, { revision })).rejects.toThrow();
 });
 
@@ -361,8 +402,8 @@ test("comment-only grants allow discussions but never edits or deleted history",
   await guest.mutation(api.users.setName, { name: "Robert", avatar: 6 });
   await t.mutation(internal.users.register, { subject: "bob", name: "Bob", email });
   expect(await guest.query(api.users.myAvatar)).toBe(6);
-  await owner.mutation(api.documents.share, { id, role: "viewer" });
-  await owner.mutation(api.documents.share, { id, role: "commenter", email });
+  await owner.action(api.documents.share, { id, role: "viewer" });
+  await owner.action(api.documents.share, { id, role: "commenter", email });
   expect((await guest.query(api.documents.open, { key: id }))?.permission).toBe("commenter");
   await guest.mutation(api.activity.comment, { id, quote: "", body: "Hello" });
   const [comment] = await owner.query(api.activity.discussion, { id });
@@ -374,9 +415,9 @@ test("comment-only grants allow discussions but never edits or deleted history",
   ).rejects.toThrow();
   await expect(guest.query(api.writing.getSnapshot, { id, version: 1 })).rejects.toThrow();
   await expect(guest.query(api.activity.changes, { id, after: 1, through: 2 })).rejects.toThrow();
-  await owner.mutation(api.documents.share, { id, role: null, email });
+  await owner.action(api.documents.share, { id, role: null, email });
   await expect(guest.mutation(api.activity.comment, { id, quote: "", body: "Denied" })).rejects.toThrow();
-  await owner.mutation(api.documents.share, { id, role: "commenter" });
+  await owner.action(api.documents.share, { id, role: "commenter" });
   await guest.mutation(api.activity.resolve, { id: comment._id, resolved: true });
 });
 
@@ -408,11 +449,83 @@ test("Shared includes the owner's outgoing grants and clears when all access is 
   const { owner, id } = await setup();
   const listed = async () => (await owner.query(api.documents.list)).find((d) => d.id === id);
   expect(await listed()).toMatchObject({ shared: false, sharedByMe: false });
-  await owner.mutation(api.documents.share, { id, email, role: "commenter" });
+  await owner.action(api.documents.share, { id, email, role: "commenter" });
   expect(await listed()).toMatchObject({ shared: false, sharedByMe: true });
-  await owner.mutation(api.documents.share, { id, role: "viewer" });
-  await owner.mutation(api.documents.share, { id, email, role: null });
+  await owner.action(api.documents.share, { id, role: "viewer" });
+  await owner.action(api.documents.share, { id, email, role: null });
   expect((await listed())?.sharedByMe).toBe(true);
-  await owner.mutation(api.documents.share, { id, role: null });
+  await owner.action(api.documents.share, { id, role: null });
   expect((await listed())?.sharedByMe).toBe(false);
+});
+
+test("a withdrawn address cannot upgrade access, and revocation works during an outage", async () => {
+  const { t, owner, guest, id } = await setup();
+  await t.mutation(internal.users.register, { subject: "bob", name: "Bob", email });
+  await owner.action(api.documents.share, { id, email, role: "viewer" });
+  vi.stubGlobal("fetch", async () => Response.json({ id: "bob", email_verified: false, email }));
+  await expect(owner.action(api.documents.share, { id, email, role: "editor" })).rejects.toThrow();
+  expect(await guest.query(api.documents.open, { key: id })).toMatchObject({ permission: "viewer" });
+  vi.stubGlobal("fetch", async () => new Response(null, { status: 503 }));
+  await expect(owner.action(api.documents.share, { id, email, role: "editor" })).rejects.toThrow();
+  await owner.action(api.documents.share, { id, email, role: null });
+  expect(await guest.query(api.documents.open, { key: id })).toBeNull();
+});
+
+test("invalid code block attributes are rejected before saving any steps", async () => {
+  const { owner, id } = await setup();
+  for (const attrs of [{ language: { bad: 1 } }, { wrapped: 1 }]) {
+    const step = { stepType: "replace", from: 0, to: 2, slice: { content: [{ type: "codeBlock", attrs }] } };
+    await expect(
+      owner.mutation(api.writing.submitSteps, {
+        id,
+        version: 1,
+        clientId: 1,
+        steps: [JSON.stringify(step)],
+      }),
+    ).rejects.toThrow();
+  }
+  expect(await owner.query(api.writing.getSteps, { id, version: 1 })).toMatchObject({
+    steps: [],
+    version: 1,
+  });
+});
+
+test("folder names cannot collide by truncation and metadata preserves emoji boundaries", async () => {
+  const { owner, id } = await setup();
+  const folder = "f".repeat(60);
+  await owner.mutation(api.documents.organize, { id, folder });
+  await expect(owner.mutation(api.documents.organize, { id, folder: folder + "x" })).rejects.toThrow();
+  const title = "a".repeat(95);
+  await owner.mutation(api.documents.rename, { id, title: title + "😀" });
+  expect(await owner.query(api.documents.list)).toMatchObject([{ title, folder }]);
+  await owner.mutation(api.documents.rename, { id, title: "" });
+  const automatic = "a".repeat(71);
+  const preview = automatic + "😀" + "b".repeat(246);
+  await owner.mutation(api.writing.submitSteps, {
+    id,
+    version: 1,
+    clientId: 1,
+    steps: [replace(1, 1, preview + "😀")],
+  });
+  expect(await owner.query(api.documents.list)).toMatchObject([{ title: automatic, preview }]);
+});
+
+test("registration between lookup and write requires re-verification for both kinds of access", async () => {
+  const { t, owner, guest, id } = await setup();
+  const space = await owner.mutation(api.spaces.create, { name: "Team" });
+  for (const target of [id, space])
+    expect(await owner.query(internal.users.candidate, { target, address: email })).toBeNull();
+  await t.mutation(internal.users.register, { subject: "bob", name: "Bob", email });
+  await expect(owner.mutation(internal.documents.applyShare, { id, email, role: "viewer" })).rejects.toThrow(
+    "Address changed",
+  );
+  await expect(owner.mutation(internal.spaces.applyInvite, { space, email })).rejects.toThrow(
+    "Address changed",
+  );
+  expect((await owner.query(api.documents.open, { key: id }))!.grants).toHaveLength(0);
+  expect((await owner.query(api.spaces.list)).find((s) => s.id === space)!.members).toHaveLength(0);
+  await owner.action(api.documents.share, { id, email, role: "viewer" });
+  await owner.action(api.spaces.invite, { space, email });
+  expect(await guest.query(api.documents.open, { key: id })).toMatchObject({ permission: "viewer" });
+  expect(await guest.query(api.spaces.list)).toHaveLength(2);
 });

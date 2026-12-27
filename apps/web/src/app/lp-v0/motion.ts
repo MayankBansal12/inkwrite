@@ -23,15 +23,6 @@ export function ambientAllowed() {
   return composited;
 }
 
-/**
- * The hero's first-load dissolve is an animated image (16 frames, 40 ms
- * apart) that starts with the first paint; resolve once it has finished.
- */
-export function dissolveDone() {
-  const paint = performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? performance.now();
-  return new Promise<void>(resolve => setTimeout(resolve, Math.max(0, paint + 750 - performance.now())));
-}
-
 const cache = new Map<string, Promise<void>>();
 /** Resolve once every image is fetched and decoded, so a layer never pops in half-drawn. */
 export function decodeAll(urls: string[]) {

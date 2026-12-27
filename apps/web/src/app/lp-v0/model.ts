@@ -5,7 +5,7 @@ import { monoFace } from "./mono-face";
 
 const styles = `* { box-sizing: border-box; }
 body { background: #1d2033; color: #f4f1ec; font: 13px/20px "IBM Plex Mono", monospace; padding: 20px 0 10px; margin: 0; }
-svg { display: block; width: 90%; max-height:198px; height: auto; margin: auto; }
+svg { display: block; width: 90%; max-height:260px; height: auto; margin: auto; }
 label { display: flex; align-items: center; gap: 18px; height: 82px; margin: 12px 6% 0; border-top: 1px solid #50526a; padding-top: 16px; }
 label > span, output { color: #c7c5c2; }
 output { display: grid; grid-template-columns: auto auto; align-items: baseline; gap: 0 6px; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -196,7 +196,13 @@ async function check() {
   await snap(a, "typing");
   await a.getByRole("button", { name: "Add", exact: true }).click();
   await expect(a.getByRole("link", { name: /Email link to/ })).toHaveAttribute("href", /^mailto:/);
-  await expect(content(b)).toHaveText("Shared page.", { timeout: 30000 });
+  const prose = (p) =>
+    content(p).evaluate((el) => {
+      const cl = el.cloneNode(true);
+      cl.querySelectorAll(".cloud-caret").forEach((e) => e.remove());
+      return cl.textContent;
+    });
+  await expect.poll(() => prose(b), { timeout: 30000 }).toBe("Shared page.");
   await expect(content(b)).toHaveAttribute("contenteditable", "false");
   await snap(a, "added");
   await a.getByRole("button", { name: "Copy link" }).click();
@@ -255,12 +261,6 @@ async function check() {
   await content(b).click();
   await b.keyboard.press("Home");
   await Promise.all([a.keyboard.insertText(" Alice."), b.keyboard.insertText("Bob. ")]);
-  const prose = (p) =>
-    content(p).evaluate((el) => {
-      const cl = el.cloneNode(true);
-      cl.querySelectorAll(".cloud-caret").forEach((e) => e.remove());
-      return cl.textContent;
-    });
   for (const p of [a, b])
     await expect.poll(() => prose(p), { timeout: 20000 }).toBe("Bob. Shared page. Alice.");
   console.log("converged");
@@ -289,6 +289,14 @@ async function check() {
   const rows = dialog.locator(".cloud-version");
   await expect(rows.first()).toContainText("Bob");
   await expect(rows.nth(1)).toContainText("Alice");
+  const rewind = dialog.getByRole("slider", { name: "Rewind through saved versions" });
+  const preview = dialog.frameLocator("iframe").locator(".doc");
+  await rewind.press("ArrowLeft");
+  await expect(preview).toContainText("Original ending.");
+  await expect(dialog.getByText("Restore this version")).toBeEnabled();
+  await dialog.getByRole("button", { name: "Latest" }).click();
+  await expect(preview).toContainText("Edited ending.");
+  await expect(dialog.getByText("Restore this version")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Show changes" }).click();
   await expect(dialog.locator("del").first()).toHaveAttribute("title", "Bob removed");
   await expect(dialog.locator("ins").first()).toHaveAttribute("title", "Bob added");
@@ -301,7 +309,9 @@ async function check() {
   await choose(a, "Compare with", "Previous version");
   await expect(dialog.locator("del").first()).toBeVisible();
   if (env.BB_THREAD_STORAGE) await a.screenshot({ path: env.BB_THREAD_STORAGE + "/history-phone.png" });
-  await rows.nth(1).click();
+  await rewind.press("ArrowLeft");
+  await expect(rows.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.locator("ins").first()).toHaveAttribute("title", "Alice added");
   await dialog.getByRole("button", { name: "View selected version" }).click();
   await expect(dialog.frameLocator("iframe").locator(".doc")).toContainText("Original ending.");
   await dialog.getByText("Restore this version").click();
@@ -560,6 +570,24 @@ async function offlineCheck(bob) {
   await page.getByText("Review draft").click();
   await expect(page.getByRole("dialog", { name: "Recovery draft" })).toContainText("Recover this sentence");
   console.log("Pending changes recovered after closing the offline tab");
+  // Keep a second copy available while another tab discards the selected one.
+  const key = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find(
+      (k) => k.startsWith("inkwrite.pending/") && localStorage.getItem(k)?.includes("Recover this sentence"),
+    );
+    localStorage.setItem(key + "-copy", JSON.stringify({ type: "doc", content: [
+      { type: "paragraph", content: [{ type: "text", text: "Backup copy" }] },
+    ] }));
+    return key;
+  });
+  const other = await page.context().newPage();
+  await other.goto(docUrl);
+  await other.getByText("Review draft").click();
+  const preview = other.getByRole("dialog", { name: "Recovery draft" });
+  const first = await preview.locator("article").innerText();
+  await page.evaluate((k) => localStorage.removeItem(k), first.includes("Backup copy") ? key + "-copy" : key);
+  await expect(preview).toContainText(first.includes("Backup copy") ? "Recover this sentence" : "Backup copy");
+  console.log("Discard in another tab preserves access to remaining recovery drafts");
 }
 
 try {

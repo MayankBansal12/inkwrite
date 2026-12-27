@@ -93,7 +93,16 @@ export const Ending = island(server ? (require("./Ending") as typeof import("./E
   all("#why, #your-turn, #top > footer"), () => "ending");
 export const Player = island<PlayerProps>(server ? (require("./Player") as typeof import("./Player")).Player
   : lazy(() => import("./Player").then(m => ({ default: m.Player })).catch(never)),
-  ({ id }) => Array.from(document.querySelectorAll(`#${id}-player`)), ({ id }) => "player " + id);
+  all("#lamp-player"), () => "lamp");
+export const Together = island(server ? (require("./Together") as typeof import("./Together")).Together
+  : lazy(() => import("./Together").then(m => ({ default: m.Together })).catch(never)),
+  all("#together-player"), () => "together");
+export const Rewind = island(server ? (require("./Rewind") as typeof import("./Rewind")).Rewind
+  : lazy(() => import("./Rewind").then(m => ({ default: m.Rewind })).catch(never)),
+  all("#rewind-player"), () => "rewind");
+export const AskInk = island(server ? (require("./AskInk") as typeof import("./AskInk")).AskInk
+  : lazy(() => import("./AskInk").then(m => ({ default: m.AskInk })).catch(never)),
+  all("#ask-ink-player"), () => "ask ink");
 export const Ambient = island<AmbientProps>(server ? (require("./Ambient") as typeof import("./Ambient")).Ambient
   : lazy(() => import("./Ambient").then(m => ({ default: m.Ambient })).catch(never)),
   ({ band }) => Array.from(document.querySelectorAll(`[data-ambient="${band}"]`)), ({ band }) => "ambient " + band);

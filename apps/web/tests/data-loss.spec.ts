@@ -375,6 +375,31 @@ test("a pre-cut version survives an interrupted history write and replays only o
   await expect(prose(p)).toContainText(cut);
 });
 
+test("opening cloud documents keeps unsaved local edits on write failure", async ({ page: p }) => {
+  await p.goto("/playground?start=blank");
+  await expect(prose(p)).toBeFocused();
+  await button(p, "Inkwrite").click();
+  const cloud = p.getByRole("menuitem", { name: "Cloud documents" });
+  await expect(p.getByRole("menuitem", { name: "New document" })).toBeVisible();
+  test.skip(!(await cloud.count()), "Cloud authentication is disabled");
+  await p.keyboard.press("Escape");
+  await prose(p).click();
+  await p.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function(value, key) {
+      const request = put.call(this, value, key);
+      if (key === "revision") request.onsuccess = () => this.transaction.abort();
+      return request;
+    };
+  });
+  await p.keyboard.insertText("Keep me here");
+  await button(p, "Inkwrite").click();
+  await cloud.click();
+  await expect(p.locator(".save-error")).toContainText("Please try again");
+  await expect(p).toHaveURL(/playground/);
+  await expect(prose(p)).toHaveText("Keep me here");
+});
+
 for (const phone of [false, true]) {
   test("Rewind previews distinct saves and restores only the selected text " + (phone ? "on phone" : "on desktop"), async ({page:p}) => {
     if (phone) await p.setViewportSize({width:375,height:730});
@@ -415,8 +440,15 @@ for (const phone of [false, true]) {
     await expect(slider).toBeFocused();
     await expect(preview).toHaveText("Final line");
     await expect(button(p,"Restore this version")).toHaveCount(0);
-    await button(p,"Older version").click();
+    const track = (await slider.boundingBox())!;
+    const y = track.y + track.height / 2;
+    await p.mouse.move(track.x + track.width - 9, y);
+    await p.mouse.down();
+    await p.mouse.move(track.x + 9 + (track.width - 18) * 2 / 3, y, {steps:5});
     await expect(preview).toHaveText("Third line");
+    await expect(button(p,"Restore this version")).toBeDisabled();
+    await p.mouse.up();
+    await expect(button(p,"Restore this version")).toBeEnabled();
     await expect(prose(p)).toHaveText("Final line");
     expect(await stored(p)).toEqual([paragraph("Final line")]);
     await button(p,"Restore this version").click();

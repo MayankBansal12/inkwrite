@@ -356,6 +356,17 @@ function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:Wor
     } catch (e) { setError(String(e)); }
     finally { navigating.current = false; }
   };
+  const openCloud = async () => {
+    if (navigating.current) return;
+    navigating.current = true;
+    try {
+      if (opening === "ready") await saver.leave();
+      window.location.assign("/docs");
+    } catch (e) {
+      setError(String(e));
+      navigating.current = false;
+    }
+  };
   const browse = () => {
     if (library) return returnToPage();
     syncTextSelection(instance.current);
@@ -476,7 +487,7 @@ function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:Wor
             <Menu.Portal><Menu.Positioner align="start" sideOffset={16} className="file-position">
               <Menu.Popup finalFocus={false} className="menu-list" data-theme={appearance.prefs.theme}>
                 <Menu.Item onClick={newDoc}><Plus size={16}/>New document</Menu.Item>
-                {process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI && <Menu.Item onClick={()=>window.location.assign("/docs")}><LayoutGrid size={16}/>Cloud documents</Menu.Item>}
+                {process.env.NEXT_PUBLIC_CLOUD_ENABLED === "true" && <Menu.Item onClick={openCloud}><LayoutGrid size={16}/>Cloud documents</Menu.Item>}
                 <Menu.Group className="compact-actions">
                   <Menu.Item onClick={find}><Search size={16}/>Find and replace</Menu.Item>
                   <Menu.Item onClick={toggleFocus}><Scan size={16}/>Focus mode</Menu.Item>

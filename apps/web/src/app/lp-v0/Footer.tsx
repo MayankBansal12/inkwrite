@@ -3,57 +3,9 @@
 import { useEffect, useRef } from "react";
 import { Character } from "./Character";
 import { Arrow, Wordmark, Lettering, markBox } from "./Wordmark";
-import layers from "./layers.json";
-
-import { ambientAllowed, motionAllowed } from "./motion";
-import { makeSky } from "./night";
-import { asset } from "./assets";
+import { useGaze } from "./gaze";
+import { motionAllowed, wakeWhileVisible } from "./motion";
 import styles from "./footer.module.css";
-
-const sky = layers as unknown as Record<string, { sky: { file: string; mask: string } }>;
-
-// The dithered night sky: drawn on twos (12 fps), only while on screen.
-// Its outline (under the curled sheet, above the ground) is in its alpha.
-function NightSky() {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const node = canvas.current!;
-    if (!ambientAllowed()) return;
-    const footer = node.parentElement!;
-    let active = true, frame = 0, timer = 0, visible = false;
-    let draw: ((t: number) => void) | undefined;
-    const size = matchMedia("(max-width: 650px)").matches ? "phone" : "wide";
-    // A timer, not a rAF loop: asking for a frame only when there is one to
-    // draw keeps the page from producing sixty main-thread frames a second.
-    function tick() {
-      timer = window.setTimeout(tick, 1000 / 12);
-      if (!frame) frame = requestAnimationFrame(now => { frame = 0; draw?.(now); });
-    }
-    const stop = () => { clearTimeout(timer); cancelAnimationFrame(frame); timer = frame = 0; };
-    const run = () => { if (visible && draw && !timer) tick(); };
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      if (visible) run();
-      else stop();
-    });
-    // Build it a screen ahead, so the sky is already printed on arrival.
-    const near = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      near.disconnect();
-      makeSky(node, asset("layers/" + sky["dusk-" + size].sky.file), asset("layers/" + sky["dusk-" + size].sky.mask)).then(s => {
-        if (!active) return;
-        s.draw(performance.now());
-        node.setAttribute("data-ready", "");
-        draw = s.draw;
-        run();
-      }, () => {});
-    }, { rootMargin: "100% 0px" });
-    near.observe(footer);
-    observer.observe(footer);
-    return () => { active = false; stop(); observer.disconnect(); near.disconnect(); };
-  }, []);
-  return <canvas ref={canvas} className={styles.sky} data-motion="ambient" aria-hidden="true" />;
-}
 
 // Print misregistration: a marigold and a cool plate start 3–4 px out of
 // register and snap in over three frames at 12 fps, with one frame where a
@@ -122,15 +74,36 @@ function Mark() {
   </div>;
 }
 
+function PaperBoat() {
+  const boat = useRef<HTMLDivElement>(null);
+  useGaze(boat);
+  useEffect(() => wakeWhileVisible(boat.current!), []);
+  return <div className={styles.boat} ref={boat} aria-hidden="true">
+    <svg viewBox="0 0 144 104">
+      <path fill="#a39ab4" d="M1 62 72 48 143 54 80 93Z"/>
+      <path fill="#e7d5bf" d="M51 78 93 25 115 73Z"/>
+      <path fill="#fff8e3" d="M93 25 115 73 83 80Z"/>
+    </svg>
+    <Character/>
+    <svg viewBox="0 0 144 104">
+      <path fill="#fff9e8" d="m1 62 69 18 73-26-36 47H36Z"/>
+      <path fill="#ddcbbb" d="m1 62 69 18 37 21H36Z"/>
+      <path fill="#b1a1aa" d="M70 80 36 101l45-15Z"/>
+      <path fill="#f8e8cd" d="M36 101 143 54 70 80Z"/>
+      <path fill="none" stroke="#fffefa" strokeWidth="1.6" d="M2 62 70 80 142 54M38 100l99-43"/>
+    </svg>
+  </div>;
+}
+
 export function Footer(){
-  return <footer className={styles.footer}>
-    <NightSky/>
+  // The landing script may mark data-near and data-painted before this island hydrates.
+  return <footer id="footer" className={styles.footer} suppressHydrationWarning>
     <Mark/>
     <p>write something you&apos;d want to read again.</p>
-    <a href={process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI ? "/docs" : "/playground"}>
+    <a href={process.env.NEXT_PUBLIC_CLOUD_ENABLED === "true" ? "/docs" : "/playground"}>
       start writing <span><Arrow/></span>
     </a>
-    <div className={styles.mascot} aria-hidden><Character/></div>
-    <small>© 2026 inkwrite · free for individuals · assistant included</small>
+    <PaperBoat/>
+    <small>© 2026 inkwrite <span>free for individuals · assistant included</span></small>
   </footer>;
 }

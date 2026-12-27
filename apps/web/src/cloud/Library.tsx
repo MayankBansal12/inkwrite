@@ -1,5 +1,5 @@
 import { useAuth } from "@workos-inc/authkit-nextjs/components";
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ConvexError } from "convex/values";
 import { Menu } from "@base-ui/react/menu";
@@ -63,7 +63,7 @@ export default function Library() {
   const organize = useMutation(api.documents.organize);
   const rename = useMutation(api.documents.rename);
   const createSpace = useMutation(api.spaces.create);
-  const invite = useMutation(api.spaces.invite);
+  const invite = useAction(api.spaces.invite);
   const respond = useMutation(api.spaces.respond);
   const [query, search] = useState("");
   const [filter, select] = useState("All");
@@ -106,8 +106,7 @@ export default function Library() {
       setBusy(false);
     }
   }
-  if (!spaces || !docs || !space || name === undefined || avatar === undefined)
-    return <Pending />;
+  if (!spaces || !docs || !space || name === undefined || avatar === undefined) return <Pending />;
   const here = docs.filter((d) => d.space === space.id || (!d.space && space.personal));
   const folders = Array.from(
     new Set(here.filter((d) => !d.archived && d.folder).map((d) => d.folder)),
@@ -464,7 +463,15 @@ export default function Library() {
                     ? panel.file.folder
                     : ""
               }
-              maxLength={panel.kind === "New workspace" ? 56 : panel.kind === "Members" ? 254 : 96}
+              maxLength={
+                panel.kind === "New workspace"
+                  ? 56
+                  : panel.kind === "Members"
+                    ? 254
+                    : panel.kind === "Move to folder"
+                      ? 60
+                      : 96
+              }
               type={panel.kind === "Members" ? "email" : "text"}
               list={panel.kind === "Move to folder" ? "folders" : undefined}
               placeholder={
@@ -506,7 +513,7 @@ export default function Library() {
                   <button
                     className="cloud-button"
                     disabled={busy}
-                    onClick={() => void run(() => invite({ space: space.id, email: m.email, remove: true }))}
+                    onClick={() => void run(() => invite({ space: space.id, email: m.email, remove: m.id }))}
                   >
                     Remove
                   </button>

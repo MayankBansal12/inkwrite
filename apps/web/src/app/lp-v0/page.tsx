@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { RestingPage } from "./RestingPage";
 // Each client island in its own chunk (Islands.tsx), each inside a Guard from
 // a module of its own (Guard.tsx), so a failed island chunk is caught outside it.
-import { Header, Hero, Player, Ending, Ambient, Entrances } from "./Islands";
+import { Header, Hero, Player, Together, Rewind, AskInk, Ending, Ambient, Entrances } from "./Islands";
 import { Guard, InlineFonts } from "./Guard";
 import { firstScript, penScript } from "./pen";
 // The islands' styles, imported here too so they ship in the page's own
@@ -13,7 +13,7 @@ import "./hero.module.css";
 import "./demo.module.css";
 import "./footer.module.css";
 import "./player.module.css";
-import "./opinion.module.css";
+import "./scene.module.css";
 import "./ambient.module.css";
 import "./turn.module.css";
 import "./ending.module.css";
@@ -22,7 +22,7 @@ import moment from "./moment.module.css";
 import styles from "./page.module.css";
 
 const title = "inkwrite — an editor that makes you want to write";
-const description = "One page holds your words, maths, drawings, code and small models that actually run.";
+const description = "Write alone or together in real time, with sketches, maths and interactive diagrams. Rewind to any saved version, and ask Ink for a second opinion.";
 // Round 11. The preview image is opengraph-image.jpg and twitter-image.jpg
 // beside this page (Next's file convention, so the URL is absolute on the
 // deployed domain), composed by lp-v0/assets/share/share.cjs.
@@ -72,22 +72,30 @@ export default function LandingPage() {
         <script dangerouslySetInnerHTML={{__html:penScript}} />
         <section className={moment.moment} id="lamp" suppressHydrationWarning>
           <Guard find='[data-ambient="late"]'><Ambient band="late" /></Guard>
-          <h2>a sketch, then a working model</h2>
-          <p>Some things are quicker to draw than to explain. Some are quicker to try than to draw.</p>
-          <p>Type /drawing and sketch the problem right in the line. Type /html and paste in a small model. It runs inside the page, and anyone you share it with can drag it too.</p>
-          <Guard find="#lamp-player"><Player id="lamp"><RestingPage id="lamp" /></Player></Guard>
+          <h2>try moving the lamp</h2>
+          <p>The lamp sits behind the laptop. How much more light would reach the page if you moved it?</p>
+          <p>Type /drawing to sketch it, $$ for the maths, and /html for a diagram people can play with.</p>
+          <Guard find="#lamp-player"><Player><RestingPage /></Player></Guard>
         </section>
-        <section className={moment.moment} id="equation" suppressHydrationWarning>
+        <section className={moment.moment} id="together" suppressHydrationWarning>
           <Guard find='[data-ambient="pool"]'><Ambient band="pool" lampOn /></Guard>
-          <h2>maths without menus</h2>
-          <p>Halfway through a sentence you need the maths. Type two dollar signs and keep going.</p>
-          <Guard find="#equation-player"><Player id="equation"><RestingPage id="equation" /></Player></Guard>
+          <h2>write together</h2>
+          <p>Share a link and write on the same page at the same time. Everyone&apos;s cursor has their name on it.</p>
+          <p>You decide whether people can read, comment or edit. They&apos;ll need to sign in to open the link.</p>
+          <Guard find="#together-player"><Together /></Guard>
         </section>
-        <section className={moment.moment} id="opinion" suppressHydrationWarning>
+        <section className={moment.moment} id="rewind" suppressHydrationWarning>
+          <h2>rewind</h2>
+          <p>Mira cut a line this afternoon. You want it back.</p>
+          <p>Drag through the saved versions until you find it. Restoring brings that version back for everyone, and you can undo it.</p>
+          <Guard find="#rewind-player"><Rewind /></Guard>
+        </section>
+        <section className={moment.moment} id="ask-ink" suppressHydrationWarning>
           <Guard find='[data-ambient="evening"]'><Ambient band="evening" /></Guard>
-          <h2>a second opinion</h2>
-          <p>The paragraph is too long and you know it. Ask Ink, your writing assistant. Nothing on your page changes until you decide.</p>
-          <Guard find="#opinion-player"><Player id="opinion"><RestingPage id="opinion" /></Player></Guard>
+          <h2>ask ink</h2>
+          <p>Ink is your writing assistant. Ask it to shorten a paragraph, proofread a draft or turn a passage into a diagram.</p>
+          <p>It suggests edits right in your writing, and nothing changes until you accept. Take them one at a time or all at once.</p>
+          <Guard find="#ask-ink-player"><AskInk /></Guard>
         </section>
       </main>
       <Guard find="#why, #your-turn, #top > footer"><Ending /></Guard>

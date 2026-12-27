@@ -22,6 +22,7 @@
 // - The editor (Takeaway.tsx) takes the text, caret, focus and any held keys
 //   from the field in one frame, then sets `live` and keeps the draft itself.
 
+import { edition } from "./daylight";
 import { draftKey, type Pen } from "./draft";
 import { films, startFilm, type Films } from "./film";
 
@@ -186,17 +187,23 @@ function pen(key: string) {
 // The first thing in the page, before the header and hero are parsed, so no
 // frame can show the hero without these marks (a frame painted before a later
 // script ran used to swap the wordmark for its print and shift the hero):
-// - skip the wordmark's dissolve if this session has seen it, and hold each
-//   band on its preview until its painting decodes;
+// - hold the name until its own lettering has loaded, 0.9 s at most, then let
+//   it fade in (hero.module.css); hold each band on its preview until its
+//   painting decodes;
 // - hide a decorative image that fails (a dropped connection), so the band
 //   keeps its preview and never shows a broken-image icon.
 function first() {
   const top = document.getElementById("top")!;
   try {
     top.setAttribute("data-painting", "");
-    if (sessionStorage.getItem("wavmo.dissolved")) {
-      top.setAttribute("data-dissolved", "");
-      top.setAttribute("data-seen", "");
+    // Not when coming back to the page, or arriving at a section further down.
+    const visit = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    if (visit?.type !== "back_forward" && !location.hash) {
+      top.setAttribute("data-name", "wait");
+      const go = () => { top.setAttribute("data-name", "go"); };
+      const late = setTimeout(go, 900);
+      Promise.all(["700 99px Syahi", "700 99px 'Syahi Solid'", "400 40px Syahi"].map(face => document.fonts.load(face)))
+        .then(() => { clearTimeout(late); go(); }, () => {});
     }
   } catch {}
   addEventListener("error", e => {
@@ -205,36 +212,22 @@ function first() {
   }, true);
 }
 
-// Before the demo's island has hydrated, "watch the demo" opens the page's own
-// dialog and plays the film that suits the screen and the connection
-// (film.ts), rather than following the link to the desktop file. The dialog
-// closes from its button, its backdrop or Escape. Once Demo.tsx has hydrated
-// (it marks the link live) this steps aside.
-function film(films: Films, start: typeof startFilm) {
-  const open = (link: HTMLElement) => !link.dataset.live;
-  addEventListener("click", (e: MouseEvent) => {
-    const t = e.target as Element;
-    const link = t.closest?.<HTMLAnchorElement>('a[aria-haspopup="dialog"][href^="/lp-v0/demo"]');
-    const dialog = (link ? link.nextElementSibling : t.closest?.("dialog")) as HTMLDialogElement | null;
-    if (!dialog || dialog.tagName !== "DIALOG") return;
-    const host = (dialog.previousElementSibling as HTMLElement | null);
-    if (!host || !open(host)) return;
-    const video = dialog.querySelector("video")!;
-    if (link) {
-      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
-      e.preventDefault();
-      const phone = matchMedia("(max-width: 650px)").matches;
-      dialog.dataset.phone = String(phone);
-      dialog.showModal();
-      const frame = video.parentElement!;
-      if (video.readyState < 3) frame.setAttribute("data-waiting", "");
-      video.addEventListener("playing", () => frame.removeAttribute("data-waiting"), { once: true });
-      dialog.addEventListener("close", () => { video.pause(); frame.removeAttribute("data-waiting"); }, { once: true });
-      start(video, films, phone).catch(() => frame.removeAttribute("data-waiting"));
-    } else if (t === dialog || t.closest('button[aria-label="Close demo"]')) dialog.close();
-    else if (t === video) { if (video.paused) video.play().catch(() => {}); else video.pause(); }
+// Before hydration hand the film to native controls. Demo takes over the
+// same video, including any pause or seek, when the hero chunk arrives.
+function film(files: Films, start: typeof startFilm) {
+  addEventListener("click", (event: MouseEvent) => {
+    const link = (event.target as Element).closest?.<HTMLAnchorElement>("a[data-film]");
+    if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.button) return;
+    const video = link.parentElement!.querySelector("video")!;
+    if (video.dataset.live) return;
+    event.preventDefault();
+    event.stopPropagation();
+    video.controls = true;
+    start(video, files, link.dataset.film === "phone").catch(() => {
+      if (!video.dataset.live && video.paused) video.controls = false;
+    });
   }, true);
 }
 
 export const penScript = `(${pen.toString()})(${JSON.stringify(draftKey)});(${film.toString()})(${JSON.stringify(films)},${startFilm.toString()})`;
-export const firstScript = `(${first.toString()})()`;
+export const firstScript = `document.getElementById("top").dataset.look=(${edition.toString()})();(${first.toString()})()`;

@@ -33,5 +33,9 @@ test("cloud validation uses the writing editor's node, mark and attribute defini
     });
   const specs = (types: Record<string, { spec: object }>) =>
     Object.fromEntries(Object.entries(types).map(([name, type]) => [name, type.spec]));
-  expect(JSON.parse(actual)).toEqual({ nodes: specs(manuscript.nodes), marks: specs(manuscript.marks) });
+  // Server-only validators guard untrusted steps. Compare the complete wire schema and defaults.
+  const server = { nodes: specs(manuscript.nodes), marks: specs(manuscript.marks) };
+  expect(JSON.parse(actual)).toEqual(
+    JSON.parse(JSON.stringify(server, (key, value) => (key === "validate" ? undefined : value))),
+  );
 });
