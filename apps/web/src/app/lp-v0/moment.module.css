@@ -34,9 +34,12 @@
 .moment:is([id="opinion"],[id="why"],[id="your-turn"]) { color:#fff6df; }
 .moment > h2, .moment > p { max-width:640px; margin:0 auto; }
 .moment > h2 {
-  font:400 44px/48px "DM Sans",sans-serif;
-  letter-spacing:-.02em;
-  margin-bottom:22px;
+  font:700 40px/48px Syahi,sans-serif;
+  margin-bottom:16px;
+  text-wrap:balance;
+}
+.moment > h2 + p {
+  font:400 20px/29px "Syahi Solid",sans-serif;
   text-wrap:balance;
 }
 .moment > p + p { margin-top:14px; }
@@ -53,6 +56,7 @@
 }
 @media(max-width:650px) {
   .moment > h2 { font-size:30px; line-height:34px; }
+  .moment > h2 + p { font-size:18px; line-height:26px; }
   .moment[id="lamp"] { background-image:url("data:image/webp;base64,UklGRmoAAABXRUJQVlA4IF4AAACQAwCdASoMACAALk02m02hJCQkBABMSxgE6ZQARI1qQJhak+AAAP77iH/r2cCj79Oxv6pT9Ct9WspewT9s28c88IyyyntKC5a/yjfbjvnl9qNIjEP2nipjmoOrQAAA"); }
   .moment[id="lamp"][data-near]::before, :global(#top:not([data-painting])) .moment[id="lamp"]::before { background-image:url("./day-late-phone.webp"); }
   .moment[id="equation"] { background-image:url("data:image/webp;base64,UklGRnYAAABXRUJQVlA4IGoAAADQBACdASoMACAAPm0uk0YkIqGhMAgAgA2JbACdMoR8r5LJgARa0gP9SD89+ttNNAD+/SrawFoaR0hlMd/+QX3n8+5MseqQzr/baCdk3xG+UZg7c5QX5YN26C8oTvPg+TXfTmKAlysoDgAA"); }
