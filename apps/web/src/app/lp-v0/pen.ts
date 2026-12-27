@@ -186,17 +186,23 @@ function pen(key: string) {
 // The first thing in the page, before the header and hero are parsed, so no
 // frame can show the hero without these marks (a frame painted before a later
 // script ran used to swap the wordmark for its print and shift the hero):
-// - skip the wordmark's dissolve if this session has seen it, and hold each
-//   band on its preview until its painting decodes;
+// - hold the name until its own lettering has loaded, 0.9 s at most, then let
+//   it be written (hero.module.css); hold each band on its preview until its
+//   painting decodes;
 // - hide a decorative image that fails (a dropped connection), so the band
 //   keeps its preview and never shows a broken-image icon.
 function first() {
   const top = document.getElementById("top")!;
   try {
     top.setAttribute("data-painting", "");
-    if (sessionStorage.getItem("wavmo.dissolved")) {
-      top.setAttribute("data-dissolved", "");
-      top.setAttribute("data-seen", "");
+    // Not when coming back to the page, or arriving at a section further down.
+    const visit = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    if (visit?.type !== "back_forward" && !location.hash) {
+      top.setAttribute("data-name", "wait");
+      const go = () => { top.setAttribute("data-name", "go"); };
+      const late = setTimeout(go, 900);
+      Promise.all(["700 99px Syahi", "700 99px 'Syahi Solid'", "400 40px Syahi"].map(face => document.fonts.load(face)))
+        .then(() => { clearTimeout(late); go(); }, () => {});
     }
   } catch {}
   addEventListener("error", e => {

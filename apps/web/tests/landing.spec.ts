@@ -354,9 +354,43 @@ test("Ink jumps when pressed and comes to rest, and stays still with reduced mot
   await page.goto("/lp-v0");
   const ink = page.locator('main > section').first().locator('div[aria-hidden="true"]:has(> svg [data-eyes])');
   const height = () => ink.locator("svg").evaluate(el => new DOMMatrix(getComputedStyle(el).transform).m42);
-  await expect.poll(async () => { await ink.click(); return height(); }).toBeLessThan(-5);
+  // The top of the jump, however late the first look at it comes.
+  const peak = () => ink.locator("svg").evaluate(async el => {
+    let top = 0;
+    for (const end = performance.now() + 600; performance.now() < end;) {
+      top = Math.min(top, new DOMMatrix(getComputedStyle(el).transform).m42);
+      await new Promise(requestAnimationFrame);
+    }
+    return top;
+  });
+  await expect.poll(async () => { await ink.click(); return peak(); }).toBeLessThan(-20);
+  const moving = () => ink.evaluate(el => el.getAnimations({ subtree: true }).length);
   await expect.poll(height).toBe(0);
+  // The droplets land a little after Ink does.
+  await expect.poll(moving).toBe(0);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await ink.click();
-  expect(await ink.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+  expect(await moving()).toBe(0);
+});
+
+test("the name is written wet, then dries to its own lettering", async ({ page }) => {
+  await page.goto("/lp-v0");
+  const name = page.getByRole("heading", { level: 1, name: "inkwrite" });
+  await expect(page.locator("#top")).toHaveAttribute("data-name", "go");
+  const running = () => name.evaluate(el => el.getAnimations({ subtree: true }).filter(a => a.playState === "running").length);
+  await expect.poll(running).toBe(0);
+  // Only the dry lettering is left, over the same letters the wet ink covered.
+  await expect(name.getByRole("img", { name: "inkwrite" })).toBeVisible();
+  await expect(name.locator("svg").last()).toBeHidden();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await expect(name).toBeVisible();
+  expect(await running()).toBe(0);
+});
+
+test("the name still appears when its lettering is slow or never loads", async ({ page }) => {
+  await page.route(/Syahi.*woff2/, () => {});
+  await page.goto("/lp-v0", { waitUntil: "commit" });
+  await expect(page.locator("#top")).toHaveAttribute("data-name", "go", { timeout: 4000 });
+  await expect(page.locator("#name + p")).toHaveCSS("opacity", "1");
 });

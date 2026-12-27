@@ -6,14 +6,15 @@ import desktopPreview from "./evening.json";
 import mobilePreview from "./evening-phone.json";
 import { Demo } from "./Demo";
 import { Cast } from "./Cast";
-import { Arrow, Wordmark } from "./Wordmark";
+import { Arrow, markBox, Wordmark } from "./Wordmark";
+import { wet } from "./wet";
 import wide from "./evening.webp";
 import wide1440 from "./evening-1440.webp";
 import wide2160 from "./evening-2160.webp";
 import phone from "./evening-phone.webp";
 import phone390 from "./evening-phone-390.webp";
 import layers from "./layers.json";
-import { ambientAllowed, decodeAll, dissolveDone, motionAllowed, wakeWhileVisible } from "./motion";
+import { ambientAllowed, decodeAll, motionAllowed, wakeWhileVisible } from "./motion";
 import { asset } from "./assets";
 import styles from "./hero.module.css";
 
@@ -68,19 +69,6 @@ function Painting() {
   </div>;
 }
 
-/** The wordmark's fade runs once per session (see page.tsx). */
-function useDissolve() {
-  useEffect(() => {
-    const page = document.getElementById("top")!;
-    if (page.hasAttribute("data-dissolved")) return;
-    try { sessionStorage.setItem("wavmo.dissolved", "1"); } catch {}
-    // Keep the page animation in sync with the hero.
-    let active = true;
-    dissolveDone().then(() => { if (active) page.setAttribute("data-dissolved", ""); });
-    return () => { active = false; };
-  }, []);
-}
-
 function Plane() {
   return (
     <svg className={styles.plane} viewBox="0 0 105 66" aria-hidden="true">
@@ -102,7 +90,6 @@ const phoneSet = `${phone390.src} 390w, ${phone.src} 780w`;
 const phoneMedia = "(max-width: 650px)";
 
 export function Hero() {
-  useDissolve();
   // In the head, so the painting starts with the stylesheets.
   preload(wide.src, { as: "image", imageSrcSet: wideSet, imageSizes: "100vw", fetchPriority: "high", media: "(min-width: 651px)" });
   preload(phone.src, { as: "image", imageSrcSet: phoneSet, imageSizes: "100vw", fetchPriority: "high", media: phoneMedia });
@@ -125,7 +112,12 @@ export function Hero() {
       </picture>
       <Plane />
       <div className={styles.intro}>
-      <h1 id="name"><Wordmark /></h1>
+      {/* The same letters, solid, lie over the lettering as wet ink, then dry off it.
+          Each is a strip that slides, inside a mask that slides back (hero.module.css). */}
+      <h1 id="name">
+        <span className={styles.brush}><span><Wordmark /></span></span>
+        <span className={styles.wet} aria-hidden="true"><span><svg viewBox={markBox}><path d={wet} /></svg></span></span>
+      </h1>
       <p>an editor that makes you want to write</p>
       <p className={styles.detail}>write alone or together, with sketches, maths and interactive diagrams.</p>
       <a className={styles.start} href={process.env.NEXT_PUBLIC_CLOUD_ENABLED === "true" ? "/docs" : "/playground"}>
