@@ -289,6 +289,15 @@ async function check() {
   const rows = dialog.locator(".cloud-version");
   await expect(rows.first()).toContainText("Bob");
   await expect(rows.nth(1)).toContainText("Alice");
+  const rewind = dialog.getByRole("slider", { name: "Rewind through saved versions" });
+  const preview = dialog.frameLocator("iframe").locator(".doc");
+  await rewind.press("ArrowLeft");
+  await expect(preview).toContainText("Original ending.");
+  await expect(dialog.getByText("Restore this version")).toBeEnabled();
+  await dialog.getByRole("button", { name: "Latest" }).click();
+  await expect(preview).toContainText("Edited ending.");
+  await expect(dialog.getByText("Restore this version")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Show changes" }).click();
   await expect(dialog.locator("del").first()).toHaveAttribute("title", "Bob removed");
   await expect(dialog.locator("ins").first()).toHaveAttribute("title", "Bob added");
   await choose(a, "Compare with", "Initial document");
@@ -300,7 +309,9 @@ async function check() {
   await choose(a, "Compare with", "Previous version");
   await expect(dialog.locator("del").first()).toBeVisible();
   if (env.BB_THREAD_STORAGE) await a.screenshot({ path: env.BB_THREAD_STORAGE + "/history-phone.png" });
-  await rows.nth(1).click();
+  await rewind.press("ArrowLeft");
+  await expect(rows.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.locator("ins").first()).toHaveAttribute("title", "Alice added");
   await dialog.getByRole("button", { name: "View selected version" }).click();
   await expect(dialog.frameLocator("iframe").locator(".doc")).toContainText("Original ending.");
   await dialog.getByText("Restore this version").click();

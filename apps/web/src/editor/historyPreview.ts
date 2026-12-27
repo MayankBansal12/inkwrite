@@ -14,7 +14,11 @@ function inert(node: JSONContent, cloud: boolean): JSONContent {
   return node.content ? { ...node, content: node.content.map((child) => inert(child, cloud)) } : node;
 }
 
-export function previewPage(doc: JSONContent, theme: string, cloud = false) {
+export function previewBody(doc: JSONContent, cloud = false) {
+  return renderDocument(inert(doc, cloud));
+}
+
+export function previewShell(theme: string, cloud = false) {
   return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy"
     content="default-src 'none'; img-src data:${cloud ? " 'self'" : ""}; font-src data:; style-src 'unsafe-inline'">
     <style>${fontFaces}${BASE_CSS}${BUILT_IN_VIEWS[0].css}
@@ -36,5 +40,10 @@ export function previewPage(doc: JSONContent, theme: string, cloud = false) {
           ? "body{background:#fff9ef;color:#47372a}.doc h1+p{color:#826f58}"
           : ""
     }
-    </style>${renderDocument(inert(doc, cloud))}`;
+    @media(max-width:500px){
+      .doc{padding:18px 20px;font-size:16px}
+      .doc h1{font-size:1.62em}
+      .doc > p:first-child:has(>br:only-child):has(+h1){display:none}
+    }
+    </style><body></body>`;
 }

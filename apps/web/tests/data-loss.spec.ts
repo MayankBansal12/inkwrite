@@ -399,3 +399,89 @@ test("opening cloud documents keeps unsaved local edits on write failure", async
   await expect(p).toHaveURL(/playground/);
   await expect(prose(p)).toHaveText("Keep me here");
 });
+
+async function openRewind(p: Page, saves: string[][]) {
+  await p.evaluate(versions => new Promise<void>((resolve, reject) => {
+    const req = indexedDB.open("wavmo-editor");
+    req.onsuccess = () => {
+      const tx = req.result.transaction("kv", "readwrite");
+      const store = tx.objectStore("kv");
+      store.put(versions.map((content, i) => {
+        const id = "writing-" + i;
+        store.put({ type: "doc", content }, id);
+        return { id, date: new Date(2026, 5, 1, 9, 30, 45 - i * 10).getTime(), title: content[0].content[0].text, preview: "" };
+      }), "historyIndex");
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+      req.result.close();
+    };
+  }), saves.map(lines => lines.map(paragraph)));
+  await p.reload();
+  await button(p, "Inkwrite").click();
+  await p.getByRole("menuitem", { name: "Version history" }).click();
+}
+
+test("Rewind keeps the reading position through short saves and highlights repeated text on release", async ({ page }) => {
+  const tail = Array.from({ length: 60 }, (_, i) => "Line " + i);
+  await seed(page, ["Current", ...tail].map(paragraph));
+  await openRewind(page, [["Short"], ["B", "B", ...tail], ["A", "B", ...tail]]);
+  const slider = page.getByRole("slider", { name: "Rewind through saved versions" });
+  const preview = page.frameLocator("dialog iframe").locator(".doc");
+  await expect(preview).toContainText("Current");
+  await preview.evaluate(el => el.ownerDocument.scrollingElement!.scrollTo(0, 700));
+  const offset = () => preview.evaluate(el => el.ownerDocument.scrollingElement!.scrollTop);
+  await expect.poll(offset).toBe(700);
+  const track = (await slider.boundingBox())!;
+  const move = (step: number) => page.mouse.move(track.x + 9 + (track.width - 18) * step / 3, track.y + track.height / 2);
+  await move(3);
+  await page.mouse.down();
+  await move(2);
+  await expect(preview).toHaveText("Short");
+  await expect.poll(offset).toBe(0);
+  await move(1);
+  await expect(preview.locator(".changed")).toHaveText("B");
+  await expect.poll(offset).toBe(700);
+  await page.mouse.up();
+  await expect(preview.locator(".changed")).toBeInViewport();
+});
+
+for (const phone of [false, true]) {
+  test("Rewind previews distinct saves and restores only the selected text " + (phone ? "on phone" : "on desktop"), async ({page:p}) => {
+    if (phone) await p.setViewportSize({width:375,height:730});
+    await seed(p, [paragraph("Final line")]);
+    await openRewind(p, [["Third line"], ["Second line"], ["First line"], ["First line"]]);
+    const slider = p.getByRole("slider",{name:"Rewind through saved versions"});
+    const preview = p.frameLocator("dialog iframe").locator(".doc");
+    await expect(slider).toHaveValue("3");
+    await slider.press("Home");
+    await expect(preview).toHaveText("First line");
+    await expect(p.locator('dialog nav [aria-pressed="true"]')).toBeInViewport({ratio:.95});
+    await slider.press("ArrowRight");
+    await expect(preview).toHaveText("Second line");
+    await expect(slider).toHaveAttribute("aria-valuetext",/^Version 2 of 4, .*1 word added, 1 removed/);
+    const date = p.locator(".rewind-date");
+    const second = await date.innerText();
+    await button(p,"Older version").click();
+    await expect(slider).toBeFocused();
+    await expect(date).not.toHaveText(second);
+    await button(p,"Latest").click();
+    await expect(slider).toBeFocused();
+    await expect(preview).toHaveText("Final line");
+    await expect(button(p,"Restore this version")).toHaveCount(0);
+    const track = (await slider.boundingBox())!;
+    const y = track.y + track.height / 2;
+    await p.mouse.move(track.x + track.width - 9, y);
+    await p.mouse.down();
+    await p.mouse.move(track.x + 9 + (track.width - 18) * 2 / 3, y, {steps:5});
+    await expect(preview).toHaveText("Third line");
+    await expect(button(p,"Restore this version")).toBeDisabled();
+    await p.mouse.up();
+    await expect(button(p,"Restore this version")).toBeEnabled();
+    await expect(prose(p)).toHaveText("Final line");
+    expect(await stored(p)).toEqual([paragraph("Final line")]);
+    await button(p,"Restore this version").click();
+    await expect(prose(p)).toHaveText("Third line");
+    await p.reload();
+    await expect(prose(p)).toHaveText("Third line");
+  });
+}
