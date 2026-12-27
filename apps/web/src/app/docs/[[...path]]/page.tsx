@@ -19,7 +19,7 @@ export default async function Documents({
   const { path } = await params;
   if (path && (path.length !== 1 || !/^[a-z0-9]+$/.test(path[0]))) notFound();
   const id = path?.[0];
-  if (!process.env.WORKOS_CLIENT_ID || !process.env.NEXT_PUBLIC_CONVEX_URL)
+  if (process.env.NEXT_PUBLIC_CLOUD_ENABLED !== "true")
     return (
       <main className="cloud-center">
         Cloud sign-in isn’t configured.<a href="/playground">Write on this device</a>

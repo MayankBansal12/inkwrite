@@ -1,12 +1,16 @@
+import { truncate } from "../src/lib/truncate";
 import { v, ConvexError } from "convex/values";
 import {
   action,
   mutation,
   query,
   internalMutation,
+  internalQuery,
+  type ActionCtx,
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { personal, removeMember } from "./membership";
 import { internal } from "./_generated/api";
 
@@ -18,26 +22,76 @@ export async function identify(ctx: Pick<QueryCtx, "auth">) {
 
 // WorkOS tokens don't necessarily contain email. Never take an address from the
 // browser when deciding who can claim a grant.
+async function workOSAccount(subject: string) {
+  const response = await fetch(
+    "https://api.workos.com/user_management/users/" + encodeURIComponent(subject),
+    { headers: { Authorization: "Bearer " + process.env.WORKOS_API_KEY } },
+  );
+  if (response.status === 404) return null;
+  if (!response.ok) throw new ConvexError("Could not verify the WorkOS account.");
+  const user = await response.json();
+  if (user.id !== subject) throw new ConvexError("Account mismatch.");
+  return {
+    subject,
+    name: truncate([user.first_name, user.last_name].filter(Boolean).join(" ").trim(), 80),
+    email: user.email_verified === true ? user.email.trim().toLowerCase() : undefined,
+  };
+}
+
 export const connect = action({
   args: {},
   handler: async (ctx): Promise<void> => {
-    const subject = await identify(ctx);
-    const response = await fetch(
-      "https://api.workos.com/user_management/users/" + encodeURIComponent(subject),
-      {
-        headers: { Authorization: "Bearer " + process.env.WORKOS_API_KEY },
-      },
-    );
-    if (!response.ok) throw new ConvexError("Could not verify the WorkOS account.");
-    const user = await response.json();
-    if (user.id !== subject) throw new ConvexError("Account mismatch.");
-    await ctx.runMutation(internal.users.register, {
-      subject,
-      name: [user.first_name, user.last_name].filter(Boolean).join(" ").trim().slice(0, 80),
-      email: user.email_verified === true ? user.email.trim().toLowerCase() : undefined,
-    });
+    const account = await workOSAccount(await identify(ctx));
+    if (!account) throw new ConvexError("Account unavailable.");
+    await ctx.runMutation(internal.users.register, account);
   },
 });
+
+export function normalizeAddress(email: string) {
+  const address = email.trim().toLowerCase();
+  if (address.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address))
+    throw new ConvexError("Enter a valid email address.");
+  return address;
+}
+
+export const candidate = internalQuery({
+  args: { target: v.union(v.id("documents"), v.id("spaces")), address: v.string() },
+  handler: async (ctx, { target, address }) => {
+    const user = await identify(ctx);
+    const item = await ctx.db.get(target);
+    if (!item || item.owner !== user || ("personal" in item && item.personal))
+      throw new ConvexError("Access denied.");
+    const profile = await ctx.db
+      .query("profiles")
+      .withIndex("byEmail", (q) => q.eq("email", address))
+      .unique();
+    return profile?.subject ?? null;
+  },
+});
+
+// An unrecognized or reassigned address stays pending until a verified sign-in.
+export async function verifiedRecipient(
+  ctx: ActionCtx,
+  target: Id<"documents"> | Id<"spaces">,
+  email: string,
+): Promise<string | undefined> {
+  const address = normalizeAddress(email);
+  const subject = await ctx.runQuery(internal.users.candidate, { target, address });
+  if (!subject) return;
+  const account = await workOSAccount(subject);
+  if (account?.email === address) return subject;
+}
+
+// Repeat the profile check in the write transaction in case a concurrent
+// sign-in changed the binding during the WorkOS request.
+export async function checkRecipient(ctx: MutationCtx, address: string, subject?: string) {
+  if (!subject) return;
+  const profile = await ctx.db
+    .query("profiles")
+    .withIndex("byEmail", (q) => q.eq("email", address))
+    .unique();
+  if (profile?.subject !== subject) throw new ConvexError("Address changed. Try again.");
+}
 
 // A verified address can change owners. Expire bound invitations and grants
 // rather than silently transferring them to an unrelated account.

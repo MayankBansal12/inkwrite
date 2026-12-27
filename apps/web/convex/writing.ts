@@ -1,3 +1,4 @@
+import { truncate } from "../src/lib/truncate";
 import { ConvexError, v } from "convex/values";
 import { ReplaceStep, Step, Transform } from "@tiptap/pm/transform";
 import type { QueryCtx, MutationCtx } from "./_generated/server";
@@ -158,10 +159,11 @@ export const submitSteps = mutation({
     // Bound replay cost even during continuous typing or a hard tab close.
     if (next - base >= 32 || size > 300000)
       await ctx.runMutation(lib.submitSnapshot, { id, version: next, content, pruneSnapshots: true });
-    const automatic = tr.doc.firstChild?.textContent.trim().slice(0, 72) || "";
-    const preview = tr.doc
-      .textBetween(0, Math.min(tr.doc.content.size, 460), "\n", (node) => node.attrs.latex || "")
-      .slice(0, 320);
+    const automatic = truncate(tr.doc.firstChild?.textContent.trim() ?? "", 72);
+    const preview = truncate(
+      tr.doc.textBetween(0, Math.min(tr.doc.content.size, 460), "\n", (node) => node.attrs.latex || ""),
+      320,
+    );
     if (doc.automatic !== automatic || doc.preview !== preview || Date.now() - doc.updated > 15000)
       await ctx.db.patch(doc._id, { automatic, preview, updated: Date.now() });
     return result;

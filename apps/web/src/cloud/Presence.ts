@@ -100,7 +100,11 @@ export function usePeers(id: Id<"documents">, editor: Editor | null) {
     };
     refresh();
     const timer = setInterval(refresh, 12000);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      if (!editor.isDestroyed)
+        editor.view.dispatch(editor.state.tr.setMeta(cursors, []).setMeta("addToHistory", false));
+    };
   }, [peers, editor]);
   return editor && peers ? online : [];
 }

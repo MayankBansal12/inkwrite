@@ -1,7 +1,8 @@
+import { internal } from "./_generated/api";
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { action, internalMutation, mutation, query } from "./_generated/server";
 import { removeMember } from "./membership";
-import { identify } from "./users";
+import { checkRecipient, identify, normalizeAddress, verifiedRecipient } from "./users";
 
 export const list = query({
   args: {},
@@ -23,7 +24,9 @@ export const list = query({
                 .query("members")
                 .withIndex("bySpace", (q) => q.eq("space", m.space))
                 .collect()
-            ).flatMap((item) => (item.email ? [{ email: item.email, accepted: item.accepted }] : []))
+            ).flatMap((item) =>
+              item.email ? [{ id: item._id, email: item.email, accepted: item.accepted }] : [],
+            )
           : [];
       const inviter = m.accepted
         ? undefined
@@ -58,31 +61,36 @@ export const create = mutation({
     return space;
   },
 });
-export const invite = mutation({
-  args: { space: v.id("spaces"), email: v.string(), remove: v.optional(v.boolean()) },
-  handler: async (ctx, { space, email, remove }) => {
+const inviteArgs = { space: v.id("spaces"), email: v.string(), remove: v.optional(v.id("members")) };
+export const invite = action({
+  args: inviteArgs,
+  handler: async (ctx, args): Promise<void> => {
+    const recipient = !args.remove ? await verifiedRecipient(ctx, args.space, args.email) : undefined;
+    await ctx.runMutation(internal.spaces.applyInvite, { ...args, recipient });
+  },
+});
+
+export const applyInvite = internalMutation({
+  args: { ...inviteArgs, recipient: v.optional(v.string()) },
+  handler: async (ctx, { recipient, space, email, remove }) => {
     const owner = await identify(ctx);
     const team = await ctx.db.get(space);
     if (!team || team.personal || team.owner !== owner)
       throw new ConvexError("Only the team owner can manage members.");
-    const address = email.trim().toLowerCase();
-    if (address.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address))
-      throw new ConvexError("Enter a valid email.");
+    const address = normalizeAddress(email);
     const existing = await ctx.db
       .query("members")
       .withIndex("bySpace", (q) => q.eq("space", space).eq("email", address))
       .unique();
     if (remove) {
-      if (existing) await removeMember(ctx, existing);
+      if (existing?._id !== remove) throw new ConvexError("Membership changed. Refresh and try again.");
+      await removeMember(ctx, existing);
       return;
     }
     if (existing) throw new ConvexError("This address has already been invited.");
-    const profile = await ctx.db
-      .query("profiles")
-      .withIndex("byEmail", (q) => q.eq("email", address))
-      .unique();
-    if (profile?.subject === owner) throw new ConvexError("You already own this workspace.");
-    await ctx.db.insert("members", { space, email: address, subject: profile?.subject, accepted: false });
+    await checkRecipient(ctx, address, recipient);
+    if (recipient === owner) throw new ConvexError("You already own this workspace.");
+    await ctx.db.insert("members", { space, email: address, subject: recipient, accepted: false });
   },
 });
 export const respond = mutation({

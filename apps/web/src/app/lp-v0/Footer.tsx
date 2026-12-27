@@ -127,7 +127,7 @@ export function Footer(){
     <NightSky/>
     <Mark/>
     <p>write something you&apos;d want to read again.</p>
-    <a href={process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI ? "/docs" : "/playground"}>
+    <a href={process.env.NEXT_PUBLIC_CLOUD_ENABLED === "true" ? "/docs" : "/playground"}>
       start writing <span><Arrow/></span>
     </a>
     <div className={styles.mascot} aria-hidden><Character/></div>

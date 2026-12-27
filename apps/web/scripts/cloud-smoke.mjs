@@ -196,7 +196,13 @@ async function check() {
   await snap(a, "typing");
   await a.getByRole("button", { name: "Add", exact: true }).click();
   await expect(a.getByRole("link", { name: /Email link to/ })).toHaveAttribute("href", /^mailto:/);
-  await expect(content(b)).toHaveText("Shared page.", { timeout: 30000 });
+  const prose = (p) =>
+    content(p).evaluate((el) => {
+      const cl = el.cloneNode(true);
+      cl.querySelectorAll(".cloud-caret").forEach((e) => e.remove());
+      return cl.textContent;
+    });
+  await expect.poll(() => prose(b), { timeout: 30000 }).toBe("Shared page.");
   await expect(content(b)).toHaveAttribute("contenteditable", "false");
   await snap(a, "added");
   await a.getByRole("button", { name: "Copy link" }).click();
@@ -255,12 +261,6 @@ async function check() {
   await content(b).click();
   await b.keyboard.press("Home");
   await Promise.all([a.keyboard.insertText(" Alice."), b.keyboard.insertText("Bob. ")]);
-  const prose = (p) =>
-    content(p).evaluate((el) => {
-      const cl = el.cloneNode(true);
-      cl.querySelectorAll(".cloud-caret").forEach((e) => e.remove());
-      return cl.textContent;
-    });
   for (const p of [a, b])
     await expect.poll(() => prose(p), { timeout: 20000 }).toBe("Bob. Shared page. Alice.");
   console.log("converged");
@@ -559,6 +559,24 @@ async function offlineCheck(bob) {
   await page.getByText("Review draft").click();
   await expect(page.getByRole("dialog", { name: "Recovery draft" })).toContainText("Recover this sentence");
   console.log("Pending changes recovered after closing the offline tab");
+  // Keep a second copy available while another tab discards the selected one.
+  const key = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find(
+      (k) => k.startsWith("inkwrite.pending/") && localStorage.getItem(k)?.includes("Recover this sentence"),
+    );
+    localStorage.setItem(key + "-copy", JSON.stringify({ type: "doc", content: [
+      { type: "paragraph", content: [{ type: "text", text: "Backup copy" }] },
+    ] }));
+    return key;
+  });
+  const other = await page.context().newPage();
+  await other.goto(docUrl);
+  await other.getByText("Review draft").click();
+  const preview = other.getByRole("dialog", { name: "Recovery draft" });
+  const first = await preview.locator("article").innerText();
+  await page.evaluate((k) => localStorage.removeItem(k), first.includes("Backup copy") ? key + "-copy" : key);
+  await expect(preview).toContainText(first.includes("Backup copy") ? "Recover this sentence" : "Backup copy");
+  console.log("Discard in another tab preserves access to remaining recovery drafts");
 }
 
 try {
