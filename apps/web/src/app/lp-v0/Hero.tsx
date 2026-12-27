@@ -112,12 +112,8 @@ export function Hero() {
       </picture>
       <Plane />
       <div className={styles.intro}>
-      {/* The same letters, solid, lie over the lettering as wet ink, then dry off it.
-          Each is a strip that slides, inside a mask that slides back (hero.module.css). */}
-      <h1 id="name">
-        <span className={styles.brush}><span><Wordmark /></span></span>
-        <span className={styles.wet} aria-hidden="true"><span><svg viewBox={markBox}><path d={wet} /></svg></span></span>
-      </h1>
+      {/* The same letters, solid, lie over the lettering and fade as the ink dries (hero.module.css). */}
+      <h1 id="name"><Wordmark /><svg className={styles.wet} viewBox={markBox} aria-hidden="true"><path d={wet} /></svg></h1>
       <p>an editor that makes you want to write</p>
       <p className={styles.detail}>write alone or together, with sketches, maths and interactive diagrams.</p>
       <a className={styles.start} href={process.env.NEXT_PUBLIC_CLOUD_ENABLED === "true" ? "/docs" : "/playground"}>

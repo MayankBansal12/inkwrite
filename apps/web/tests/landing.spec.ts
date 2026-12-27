@@ -373,7 +373,7 @@ test("Ink jumps when pressed and comes to rest, and stays still with reduced mot
   expect(await moving()).toBe(0);
 });
 
-test("the name is written wet, then dries to its own lettering", async ({ page }) => {
+test("the name fades in wet, then dries to its own lettering", async ({ page }) => {
   await page.goto("/lp-v0");
   const name = page.getByRole("heading", { level: 1, name: "inkwrite" });
   await expect(page.locator("#top")).toHaveAttribute("data-name", "go");
@@ -381,7 +381,7 @@ test("the name is written wet, then dries to its own lettering", async ({ page }
   await expect.poll(running).toBe(0);
   // Only the dry lettering is left, over the same letters the wet ink covered.
   await expect(name.getByRole("img", { name: "inkwrite" })).toBeVisible();
-  await expect(name.locator("svg").last()).toBeHidden();
+  await expect(name.locator("svg").last()).toHaveCSS("opacity", "0");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
   await expect(name).toBeVisible();

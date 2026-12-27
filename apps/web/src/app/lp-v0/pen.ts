@@ -187,7 +187,7 @@ function pen(key: string) {
 // frame can show the hero without these marks (a frame painted before a later
 // script ran used to swap the wordmark for its print and shift the hero):
 // - hold the name until its own lettering has loaded, 0.9 s at most, then let
-//   it be written (hero.module.css); hold each band on its preview until its
+//   it fade in (hero.module.css); hold each band on its preview until its
 //   painting decodes;
 // - hide a decorative image that fails (a dropped connection), so the band
 //   keeps its preview and never shows a broken-image icon.
