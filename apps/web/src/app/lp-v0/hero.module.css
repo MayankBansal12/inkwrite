@@ -43,8 +43,11 @@
 .hero .detail { margin-top:12px; font:400 18px/24px "Syahi Solid",sans-serif; color:#474858; }
 .film { position:relative; display:flex; flex-direction:column; align-items:center; width:100%; }
 /* Ink sits on the film's top right corner. */
-.cast { position:absolute; z-index:1; bottom:calc(100% - 9px); right:calc(50% - var(--sheet)/2 + 46px); height:92px; filter:drop-shadow(0 5px 4px #4a382f40); }
-.cast svg { display:block; height:100%; overflow:visible; }
+.cast { position:absolute; z-index:1; bottom:calc(100% - 9px); right:calc(50% - var(--sheet)/2 + 46px); height:92px; filter:drop-shadow(0 5px 4px #4a382f40); cursor:pointer; user-select:none; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+.cast svg { position:relative; display:block; height:100%; overflow:visible; transform-origin:50% 97%; }
+/* Droplets for Ink's landing (Cast.tsx), out of sight until then. */
+.cast i { position:absolute; left:50%; bottom:7%; width:9%; aspect-ratio:1; margin-left:-4.5%; border-radius:50%; background:#23265f; opacity:0; pointer-events:none; }
+.cast i:nth-of-type(even) { width:13%; }
 .cast svg [data-eyes] { transform-box:fill-box; transform-origin:center; }
 @keyframes arrive {
   0% { transform:translateY(-120px); opacity:0; }
@@ -102,6 +105,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   :global(#top[data-painting]:not([data-seen])) .cast { transform-origin:center bottom; animation:arrive 560ms 500ms cubic-bezier(.27,.15,.38,1) backwards; }
+  .cast svg [data-eyes] { transition:transform 260ms var(--ease-out); }
   .plane { animation: drift 14s ease-in-out infinite; }
   .painting[data-awake] .clouds { animation: clouds 40s ease-in-out infinite; }
   .painting[data-awake] .panes { animation: window-light 20s ease-in-out infinite; }
@@ -113,6 +117,7 @@
 }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
   .start:hover span { transform: translateY(2px); }
+  .cast:hover svg [data-eyes] { transform:scale(1.22); }
 }
 /* Wide enough that the pencil lands between the film and the left edge. */
 @media (min-width: 961px) {

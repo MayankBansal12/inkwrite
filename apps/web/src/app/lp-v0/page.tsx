@@ -22,7 +22,7 @@ import moment from "./moment.module.css";
 import styles from "./page.module.css";
 
 const title = "inkwrite — an editor that makes you want to write";
-const description = "Write alone or together in real time, with maths, sketches and small models that run. Rewind to any saved version, and ask Ink for a second opinion.";
+const description = "Write alone or together in real time, with sketches, maths and interactive diagrams. Rewind to any saved version, and ask Ink for a second opinion.";
 // Round 11. The preview image is opengraph-image.jpg and twitter-image.jpg
 // beside this page (Next's file convention, so the URL is absolute on the
 // deployed domain), composed by lp-v0/assets/share/share.cjs.
@@ -74,7 +74,7 @@ export default function LandingPage() {
           <Guard find='[data-ambient="late"]'><Ambient band="late" /></Guard>
           <h2>try moving the lamp</h2>
           <p>The lamp sits behind the laptop. How much more light would reach the page if you moved it?</p>
-          <p>Type /drawing to sketch it, $$ for the maths, and /html for a small model that runs right in the page.</p>
+          <p>Type /drawing to sketch it, $$ for the maths, and /html for a diagram people can play with.</p>
           <Guard find="#lamp-player"><Player><RestingPage /></Player></Guard>
         </section>
         <section className={moment.moment} id="together" suppressHydrationWarning>

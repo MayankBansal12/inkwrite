@@ -349,3 +349,14 @@ test("a tap before hydration starts the phone film inline", async ({ page }) => 
   await expect.poll(() => film.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
   await expect(film).toHaveJSProperty("controls", true);
 });
+
+test("Ink jumps when pressed and comes to rest, and stays still with reduced motion", async ({ page }) => {
+  await page.goto("/lp-v0");
+  const ink = page.locator('main > section').first().locator('div[aria-hidden="true"]:has(> svg [data-eyes])');
+  const height = () => ink.locator("svg").evaluate(el => new DOMMatrix(getComputedStyle(el).transform).m42);
+  await expect.poll(async () => { await ink.click(); return height(); }).toBeLessThan(-5);
+  await expect.poll(height).toBe(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await ink.click();
+  expect(await ink.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+});

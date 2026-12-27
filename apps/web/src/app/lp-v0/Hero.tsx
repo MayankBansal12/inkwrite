@@ -127,7 +127,7 @@ export function Hero() {
       <div className={styles.intro}>
       <h1 id="name"><Wordmark /></h1>
       <p>an editor that makes you want to write</p>
-      <p className={styles.detail}>write alone or together, with maths, sketches and models you can run.</p>
+      <p className={styles.detail}>write alone or together, with sketches, maths and interactive diagrams.</p>
       <a className={styles.start} href={process.env.NEXT_PUBLIC_CLOUD_ENABLED === "true" ? "/docs" : "/playground"}>
         start writing <span><Arrow /></span>
       </a>
