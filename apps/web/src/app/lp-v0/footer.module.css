@@ -38,7 +38,7 @@
 }
 .sky:not([data-ready]) { visibility:hidden; }
 .mark { position:relative; width:min(360px,48%); margin-top:0; color:#fff1cc; }
-.mark svg { display:block; width:100%; }
+.mark svg { overflow:visible; display:block; width:100%; }
 .mark > svg:last-child { position:relative; }
 /* Plates and the two halves of the key, for the misregistration (Footer.tsx). */
 .mark > svg:not(:last-child) { position:absolute; inset:0; height:100%; opacity:0; pointer-events:none; }

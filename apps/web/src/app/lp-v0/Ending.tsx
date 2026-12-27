@@ -85,7 +85,7 @@ export function Ending() {
     <section id="your-turn" className={moment.moment} suppressHydrationWarning>
       <Ambient band="turn" />
       <h2>your turn</h2>
-      <p>This page is a real editor. Write something, then take it with you.</p>
+      <p>This page is a real editor. Write something, then take it with you. No sign-in needed.</p>
       {/* Round 11. Quiet choices; the page's inline script and the editor
           handle them (pen.ts, Takeaway.tsx), so they work from first paint. */}
       <p className={turn.starters}>Or start from {starterNames.map((name,i)=><span key={name}>

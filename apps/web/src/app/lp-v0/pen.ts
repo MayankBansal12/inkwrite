@@ -205,34 +205,20 @@ function first() {
   }, true);
 }
 
-// Before the demo's island has hydrated, "watch the demo" opens the page's own
-// dialog and plays the film that suits the screen and the connection
-// (film.ts), rather than following the link to the desktop file. The dialog
-// closes from its button, its backdrop or Escape. Once Demo.tsx has hydrated
-// (it marks the link live) this steps aside.
-function film(films: Films, start: typeof startFilm) {
-  const open = (link: HTMLElement) => !link.dataset.live;
-  addEventListener("click", (e: MouseEvent) => {
-    const t = e.target as Element;
-    const link = t.closest?.<HTMLAnchorElement>('a[aria-haspopup="dialog"][href^="/lp-v0/demo"]');
-    const dialog = (link ? link.nextElementSibling : t.closest?.("dialog")) as HTMLDialogElement | null;
-    if (!dialog || dialog.tagName !== "DIALOG") return;
-    const host = (dialog.previousElementSibling as HTMLElement | null);
-    if (!host || !open(host)) return;
-    const video = dialog.querySelector("video")!;
-    if (link) {
-      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
-      e.preventDefault();
-      const phone = matchMedia("(max-width: 650px)").matches;
-      dialog.dataset.phone = String(phone);
-      dialog.showModal();
-      const frame = video.parentElement!;
-      if (video.readyState < 3) frame.setAttribute("data-waiting", "");
-      video.addEventListener("playing", () => frame.removeAttribute("data-waiting"), { once: true });
-      dialog.addEventListener("close", () => { video.pause(); frame.removeAttribute("data-waiting"); }, { once: true });
-      start(video, films, phone).catch(() => frame.removeAttribute("data-waiting"));
-    } else if (t === dialog || t.closest('button[aria-label="Close demo"]')) dialog.close();
-    else if (t === video) { if (video.paused) video.play().catch(() => {}); else video.pause(); }
+// Before hydration hand the film to native controls. Demo takes over the
+// same video, including any pause or seek, when the hero chunk arrives.
+function film(files: Films, start: typeof startFilm) {
+  addEventListener("click", (event: MouseEvent) => {
+    const link = (event.target as Element).closest?.<HTMLAnchorElement>("a[data-film]");
+    if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.button) return;
+    const video = link.parentElement!.querySelector("video")!;
+    if (video.dataset.live) return;
+    event.preventDefault();
+    event.stopPropagation();
+    video.controls = true;
+    start(video, files, link.dataset.film === "phone").catch(() => {
+      if (!video.dataset.live && video.paused) video.controls = false;
+    });
   }, true);
 }
 

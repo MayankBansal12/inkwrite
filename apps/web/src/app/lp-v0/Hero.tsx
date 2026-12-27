@@ -6,7 +6,7 @@ import desktopPreview from "./evening.json";
 import mobilePreview from "./evening-phone.json";
 import { Demo } from "./Demo";
 import { Cast } from "./Cast";
-import { Arrow, Wordmark } from "./Wordmark";
+import { Arrow } from "./Wordmark";
 import wide from "./evening.webp";
 import wide1440 from "./evening-1440.webp";
 import wide2160 from "./evening-2160.webp";
@@ -108,7 +108,7 @@ export function Hero() {
   preload(phone.src, { as: "image", imageSrcSet: phoneSet, imageSizes: "100vw", fetchPriority: "high", media: phoneMedia });
   return (
     <section className={styles.hero} aria-labelledby="name">
-      <picture style={{
+      <picture className={styles.sky} style={{
         "--landscape": `url("${desktopPreview.preview}")`,
         "--portrait": `url("${mobilePreview.preview}")`,
       } as CSSProperties}>
@@ -116,18 +116,20 @@ export function Hero() {
         <img src={wide.src} srcSet={wideSet} sizes="100vw" width={wide.width} height={wide.height} alt=""
           loading="eager" fetchPriority="high" decoding="async" style={{ color: "transparent" }} />
       </picture>
+      {/* A second crop continues the ruled paper below the phone horizon.
+          These are the same URLs the portrait painting has already fetched. */}
+      <picture className={styles.paper}>
+        <source media={phoneMedia} srcSet={phoneSet} sizes="100vw" />
+        <img alt="" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" />
+      </picture>
       <Painting />
       <Plane />
-      <h1 id="name"><Wordmark /></h1>
-      <p>an editor that makes you want to write</p>
-      <p className={styles.detail}>words, maths, drawings and little models that run, on one page.</p>
-      <div className={styles.actions}>
-        <a className={styles.start} href={process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI ? "/docs" : "/playground"}>
-          start writing <span><Arrow /></span>
-        </a>
-        <div className={styles.free}><Demo/></div>
-      </div>
       <Cast />
+      <p>an editor that makes you want to write</p>
+      <a className={styles.start} href={process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI ? "/docs" : "/playground"}>
+        start writing <span><Arrow /></span>
+      </a>
+      <Demo />
     </section>
   );
 }

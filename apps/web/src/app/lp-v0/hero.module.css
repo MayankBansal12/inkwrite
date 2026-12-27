@@ -1,5 +1,6 @@
 .hero {
-  height: clamp(664px, 52.778vw, 880px);
+  --sheet:min(100vw - 64px,clamp(748px,86svh,960px));
+  padding:clamp(40px,5.5svh,72px) 0 clamp(64px,6vw,112px);
   position: relative;
   isolation: isolate;
   overflow: clip;
@@ -11,45 +12,36 @@
      frame, before the preview or the painting has decoded. */
   background: linear-gradient(#9dbaee 6.25%, #aec5f0 18.75%, #c2cfed 31.25%, #d7d6e4 43.75%, #eed8c3 56.25%, #e8d4bc 68.75%, #e2dad2 81.25%, #eee4d2 93.75%);
 }
-.hero picture, .hero picture img {
+.hero > picture, .hero > picture img {
   position: absolute;
   inset: 0;
   z-index: -1;
   width: 100%;
   height: 100%;
 }
-.hero picture { background: var(--landscape) center / 100% 100%; }
-.hero h1 { margin: clamp(65px, 5.42vw, 88px) 0 0; }
-.hero h1 { position: relative; }
-.hero h1 svg { display: block; width: min(58vw,600px); }
-@keyframes writeIn { from {opacity:0; transform:translateY(4px)} to {opacity:1; transform:none} }
-.hero h1 + p {font-family:Syahi, sans-serif; font-weight:400; letter-spacing:0;}
+.paper { display:none; }
+.sky { background: var(--landscape) center / 100% 100%; }
+.hero h1 { margin:0; }
+.hero h1 svg { display:block; width:clamp(330px,34vw,560px); }
+.hero h1 :is([data-dot],[data-eyes]) { transform-box:fill-box; transform-origin:center; }
+.hero h1 [data-dot] { transform-origin:center bottom; }
 .hero p {
-  margin: 20px 0 0;
-  font-size: clamp(22px, 2.92vw, 42px);
-  line-height: 1.25;
-  letter-spacing: -.025em;
+  margin:6px 16px 0;
+  font:400 clamp(24px,2.35vw,38px)/1.2 Syahi,sans-serif;
+  text-wrap:balance;
 }
-.hero .detail {
-  font-family: "Syahi Solid", sans-serif;
-  font-size: 18px;
-  color: #474858;
-  line-height: 24px;
-  margin: 12px 20px 0;
-  letter-spacing: 0;
-  text-wrap: balance;
-}
-.actions {
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  margin-top: 28px;
+@keyframes arrive {
+  0% { transform:translateY(-120px); opacity:0; }
+  55% { transform:translateY(3px) scale(1.13,.85); opacity:1; }
+  78% { transform:translateY(-6px) scale(.96,1.05); }
+  100% { transform:none; }
 }
 .start {
   display: inline-flex;
   align-items: center;
-  gap: 24px;
-  font-size: 22px;
+  margin-top:22px;
+  gap: 20px;
+  font-size: 19px;
   letter-spacing: -.02em;
   padding: 6px 6px 6px 24px;
   border: 1px solid var(--ink);
@@ -60,15 +52,13 @@
 .start span {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 38px;
+  height: 38px;
   background: var(--ink);
   color: var(--paper);
   border-radius: 50%;
 }
-.start svg { width: 23px; }
-.actions .free { display:flex; align-items:center; gap:18px; margin:16px 0 0; font-size:14px; line-height:20px; color:#484a61; }
-.actions .free a { color:#252851; }
+.start svg { width: 20px; }
 .plane { position: absolute; width: 6.2%; left: 84.2%; top: 9.1%; }
 /* Round 9: the painting's moving layers sit on the still image. */
 .painting { position:absolute; inset:0; z-index:-1; overflow:hidden; isolation:isolate; pointer-events:none; }
@@ -77,43 +67,6 @@
 .painting > div:not([data-ready]) { visibility:hidden; }
 .painting .phone { display:none; }
 .painting .panes { mix-blend-mode:plus-lighter; }
-.cast {
-  position: absolute;
-  left: 50%;
-  bottom: 16.4%;
-  translate: -50% 0;
-  height: clamp(180px, 14.584vw, 238px);
-  aspect-ratio: 156 / 210;
-}
-.cast > div { position: relative; }
-.cast svg { display: block; height: 100%; overflow: visible; }
-.cast g { transform-origin: center; transform-box: fill-box; }
-.drop { height: 100%; }
-.cast .shadow {
-  position: absolute;
-  inset: 0 auto auto 0;
-  transform-origin: bottom center;
-  transform: matrix(.78, 0, -.98, -.174, 0, -2);
-  filter: blur(15px);
-  opacity: .22;
-  z-index: -1;
-}
-.drop::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  top: 95%;
-  left: 8%;
-  width: 88%;
-  height: 9%;
-  border-radius: 50%;
-  background: #61453d59;
-  filter: blur(5px);
-}
-@keyframes arrive {
-  from { transform: translateY(24px); opacity: 0; clip-path: inset(-60px -80px 24px); }
-  to { transform: translateY(0); opacity: 1; clip-path: inset(-60px -260px -120px); }
-}
 @keyframes clouds {
   0%, 100% { transform:none; }
   25% { transform:translateX(8px); }
@@ -132,17 +85,11 @@
   50% { transform: translate(var(--drift,28px),-10px) rotate(2.5deg); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  /* Ink rises after the wordmark's dissolve (750 ms from first paint)
-     on a first visit, and straight away once the session has seen it
-     (data-seen, set by page.tsx's head script before the first paint, never
-     later). Pure CSS, so a slow script never keeps Ink away. */
-  .drop { animation: arrive 420ms 1010ms cubic-bezier(.16,.7,.24,1) backwards; }
-  :global(#top[data-seen]) .drop { animation-delay: 260ms; }
+  :global(#top[data-painting]:not([data-seen])) .hero [data-dot] { animation:arrive 560ms 100ms cubic-bezier(.27,.15,.38,1) backwards; }
   .plane { animation: drift 14s ease-in-out infinite; }
   .painting[data-awake] .clouds { animation: clouds 40s ease-in-out infinite; }
   .painting[data-awake] .panes { animation: window-light 20s ease-in-out infinite; }
   .painting[data-awake] .curl { animation: lift 8s ease-in-out infinite; }
-  :global(#top[data-painting]:not([data-dissolved])) .hero h1 > svg { animation:writeIn .52s ease-out both; }
   /* Press scales, release springs back; the arrow's circle nudges its way. */
   .start { transition: transform 600ms var(--spring); }
   .start:active { transform: scale(.97); transition: transform 100ms var(--ease-out); }
@@ -151,31 +98,36 @@
 @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
   .start:hover span { transform: translateY(2px); }
 }
-@media (min-width: 651px) and (max-width: 1410px) {
-  .hero { min-height:clamp(664px,calc(34vw + 292px),760px); }
-  .hero h1 { margin-top:clamp(48px,4.6vw,65px); }
+/* Shift the wide painting and its animation together so the pencil lands
+   between the film and the left edge. On small tablets it sits behind the film. */
+@media (min-width: 961px) {
+  .hero .sky,.painting { left:auto; right:0; width:calc(95% + var(--sheet)*.315); }
 }
 @media (max-width: 650px) {
-  .hero { height: 598px; }
-  .hero picture { background-image: var(--portrait); }
+  .hero { padding:36px 0 48px; }
+  .hero .sky,.painting {
+    height:min(365px,calc(300px + 17vw));
+    mask-image:linear-gradient(black 80%,transparent 100%);
+  }
+  .hero .paper {
+    display:block;
+    top:auto;
+    height:calc(100% - 250px);
+    overflow:hidden;
+    mask-image:linear-gradient(transparent,black 50px);
+  }
+  .hero .paper img {
+    top:auto;
+    height:335%;
+  }
+  .sky { background-image:var(--portrait); }
   .hero { background: linear-gradient(#a2bdef 6.25%, #b3c8f2 18.75%, #c7d1f0 31.25%, #e8d2c7 43.75%, #f1dcbc 56.25%, #e1d6c4 68.75%, #eae0d0 81.25%, #ece1cd 93.75%); }
-  .hero h1 { margin-top: 42px; }
-  .hero h1 svg { width: 250px; }
-  .hero p { font-size: 23px; margin-top: 15px; max-width: 286px; text-wrap: balance; }
-  .hero .detail { max-width: 345px; }
-  .actions { margin-top: 21px; }
-  .actions .free { flex-direction:column; gap:4px; }
-  .start { font-size: 18px; padding: 5px 5px 5px 17px; gap: 15px; }
-  .start span { width: 36px; height: 36px; }
-  .start svg { width: 20px; }
-  .plane { --drift:-10px; left:auto; right:7px; top:23%; width:42px; }
+  .hero h1 svg { width:min(72vw,310px); }
+  .hero p { font-size:23px; margin-top:10px; max-width:286px; }
+  .start { margin-top:18px; font-size:17px; padding:5px 5px 5px 17px; gap:15px; }
+  .start span { width:34px; height:34px; }
+  .start svg { width:19px; }
+  .plane { --drift:-8px; left:auto; right:2%; top:114px; width:min(10%,46px); }
   .painting .wide { display:none; }
   .painting .phone { display:block; }
-  .cast { height: 126px; bottom: 16%; }
-  .cast .shadow { transform: matrix(.78, 0, -.7, -.16, 0, -1); }
-}
-@media (max-width: 365px) {
-  .hero .detail { margin-inline: 12px; font-size: 16px; }
-  .start { gap: 10px; font-size: 16px; }
-  .plane { width:36px; right:2px; }
 }
