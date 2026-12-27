@@ -1,12 +1,22 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
-import { ArrowRight, ArrowLeft, ChevronDown, Mail } from "lucide-react";
+import { ArrowRight, ArrowLeft, ChevronDown, HardDrive, Mail } from "lucide-react";
 import { requestEmail, verifyEmail } from "./email";
 import { Wordmark } from "@/app/lp-v0/Wordmark";
 import { Ink } from "@/components/Ink";
 import painting from "@/app/lp-v0/evening-1440.webp";
 import type { signInChoices, SocialProvider } from "./signInMethods";
 import "./welcome.css";
+
+declare global {
+  interface Window {
+    inkLogin?: {
+      start(provider: SocialProvider): void;
+      cancel(): void;
+      listen(handle: (provider: SocialProvider | null) => void): () => void;
+    };
+  }
+}
 
 const providers = {
   GoogleOAuth: { label: "Google", icon: <img src="/google-g.png" alt="" width="20" height="20" /> },
@@ -34,15 +44,20 @@ const lastUsed = (
   </span>
 );
 
-function SocialLink({ provider, path, last }: { provider: SocialProvider; path: string; last?: boolean }) {
+function SocialLink({ provider, path, last, again }: { provider: SocialProvider; path: string; last?: boolean; again?: boolean }) {
   const { label, icon } = providers[provider];
   return (
     <a
       href={"/sign-in?provider=" + provider + "&next=" + path}
+      onClick={event => {
+        if (!window.inkLogin?.start) return;
+        event.preventDefault();
+        window.inkLogin.start(provider);
+      }}
       aria-description={last ? "Last used" : undefined}
     >
       {icon}
-      Continue with {label}
+      {again ? "Open again" : "Continue with " + label}
       {last && lastUsed}
     </a>
   );
@@ -50,16 +65,24 @@ function SocialLink({ provider, path, last }: { provider: SocialProvider; path: 
 
 export default function Welcome({
   id,
+  initialDesktop = false,
   retry,
   pending,
   choices,
 }: {
   id?: string;
+  initialDesktop?: boolean;
   retry: boolean;
   choices: ReturnType<typeof signInChoices>;
   pending: { email: string; link: boolean; sentAt: number } | null;
 }) {
   const path = id ? "/docs/" + id : "/docs";
+  const [desktop, setDesktop] = useState(initialDesktop);
+  const [waiting, setWaiting] = useState<SocialProvider | null>(null);
+  useEffect(() => {
+    setDesktop(!!window.inkLogin);
+    return window.inkLogin?.listen(setWaiting);
+  }, []);
   const [email, setEmail] = useState(pending?.email ?? "");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(!!pending);
@@ -133,13 +156,20 @@ export default function Welcome({
   );
   const divider = <div className="welcome-or">or</div>;
   return (
-    <main className="welcome">
+    <main className="welcome" data-desktop={desktop || undefined}>
       <section className="welcome-sheet">
-        <a href="/" className="welcome-brand" aria-label="Inkwrite home">
+        <a href={desktop ? undefined : "/"} className="welcome-brand" aria-label="Inkwrite home">
           <Ink size={24} />
           <Wordmark solid />
         </a>
-        <div className="welcome-body">
+        {waiting ? <div className="welcome-body" role="status">
+          <h1>Continue in your browser</h1>
+          <p>Sign in with {providers[waiting].label}, then return to Inkwrite. You can close the browser tab when you’re done.</p>
+          <div className="welcome-social">
+            <SocialLink provider={waiting} path={path} again />
+          </div>
+          <button className="welcome-back" onClick={() => window.inkLogin?.cancel()}>Cancel</button>
+        </div> : <div className="welcome-body">
           {sent && !link && (
             <button
               className="welcome-back"
@@ -258,10 +288,18 @@ export default function Welcome({
               </details>
             </>
           )}
-        </div>
-        <a href="/playground" className="welcome-local">
-          Try the playground without signing in
-        </a>
+        </div>}
+        {desktop ? (
+          <a href="/playground" className="welcome-device">
+            <HardDrive size={19} />
+            <span><strong>Write on this device</strong>Open local documents without signing in</span>
+            <ArrowRight size={17} />
+          </a>
+        ) : (
+          <a href="/playground" className="welcome-local">
+            Try the playground without signing in
+          </a>
+        )}
       </section>
       <img className="welcome-art" src={painting.src} alt="" />
     </main>

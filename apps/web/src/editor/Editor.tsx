@@ -190,6 +190,13 @@ export function Editor({ jump, ask, resumeAt, instance, pinned, initial, onChang
       // A null parser result delegates ordinary text to ProseMirror.
       clipboardTextParser:(text,context,plain)=>(plain?null:spreadsheet(text,context)??markdownPaste(text,context)) as import("@tiptap/pm/model").Slice,
       handleKeyDown(view, event) {
+        // Native selectionchange may arrive after the next keystroke in
+        // Chromium. Commit a jump out of a code block in the same event.
+        if (event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey &&
+            !event.isComposing && event.key === "Home" && view.state.selection.$head.parent.type.name === "codeBlock") {
+          view.dispatch(view.state.tr.setSelection(TextSelection.atStart(view.state.doc)).scrollIntoView());
+          return true;
+        }
         if ((event.ctrlKey || event.metaKey) && ["b","i","u"].includes(event.key.toLowerCase())) startCaption(view, true);
         return false;
       },
@@ -208,16 +215,20 @@ export function Editor({ jump, ask, resumeAt, instance, pinned, initial, onChang
     return () => { instance.current = null; collaboration?.ready(null); };
   }, [instance, editor]);
 
+  // On cold launch the editor mounts behind the library with no scroll
+  // range. Apply each bookmark once, when the pane is actually visible.
+  const restored = useRef<ReadingPosition | undefined>(undefined);
   useLayoutEffect(() => {
-    if (!resumeAt || !editor) return;
+    if (!active || !resumeAt || !editor || restored.current === resumeAt) return;
     const restore = () => {
       if (editor.isDestroyed) return;
       const pane = editor.view.dom.closest(".write-pane");
-      if (!pane) return;
+      if (!pane?.clientHeight) return;
+      restored.current = resumeAt;
       editor.commands.setTextSelection(matchingPosition(editor.state.doc, resumeAt));
       pane.scrollTop = resumeAt.scroll;
       // A deliberately scrolled reading position has no visible caret.
-      if (("head" in resumeAt && resumeAt.y == null) || !pane.clientHeight) return;
+      if ("head" in resumeAt && resumeAt.y == null) return;
       editor.view.focus();
       placeLine(editor, pane, resumeAt.y);
     };
@@ -235,7 +246,7 @@ export function Editor({ jump, ask, resumeAt, instance, pinned, initial, onChang
       window.removeEventListener("pointerdown", cancel, true);
       window.removeEventListener("keydown", cancel, true);
     };
-  }, [editor, resumeAt]);
+  }, [active, editor, resumeAt]);
 
   // A soft keyboard may shrink just the visual viewport. Follow the caret
   // only when the line was visible before the resize.

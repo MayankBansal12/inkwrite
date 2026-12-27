@@ -10,6 +10,9 @@ import { editSelectedNode, exitAfter, setBlockAttrs, useDebounced, useEditReques
 // reach the editor, the page or its storage. It reports its own height.
 export function Embed({ html }: { html: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  // Electron has a stricter script policy than the sandboxed widget. Give
+  // widgets their own origin so the editor can keep inline scripts disabled.
+  const desktop = location.protocol === "inkwrite:";
   const [height, setHeight] = useState(120);
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
@@ -20,7 +23,11 @@ export function Embed({ html }: { html: string }) {
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
-  return <iframe ref={frame} data-example={html===growthWidget?"growth":undefined} title="HTML block" sandbox="allow-scripts" srcDoc={embedDocument(html)} style={{ height }} />;
+  const content = desktop ? {
+    src: "inkwrite://widget/",
+    onLoad: () => frame.current?.contentWindow?.postMessage(embedDocument(html), "*"),
+  } : { srcDoc: embedDocument(html) };
+  return <iframe key={desktop ? html : undefined} ref={frame} data-example={html===growthWidget?"growth":undefined} title="HTML block" sandbox="allow-scripts" {...content} style={{ height }} />;
 }
 
 const STARTER = `<div style="font: 15px system-ui; padding: 12px">

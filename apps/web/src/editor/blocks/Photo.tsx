@@ -314,6 +314,14 @@ export function Photo({ node, editor, getPos, selected }: NodeViewProps) {
       }}
     />
   ));
+  if (location.protocol === "inkwrite:" && /^https?:/i.test(src)) {
+    return <NodeViewWrapper className="photo-external" contentEditable={false}>
+      <strong>{alt || "Linked image"}</strong>
+      <span>External images are blocked in local documents. Paste the image file to keep it offline.</span>
+      <a href={src} target="_blank" rel="noopener noreferrer">Open original in browser</a>
+    </NodeViewWrapper>;
+  }
+
   return (
     <NodeViewWrapper
       as="figure"

@@ -1,6 +1,6 @@
 import { withAuth } from "@workos-inc/authkit-nextjs";
 import { AuthKitProvider } from "@workos-inc/authkit-nextjs/components";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { methodCookie } from "@/cloud/auth";
 import { signInChoices } from "@/cloud/signInMethods";
 import { notFound } from "next/navigation";
@@ -26,6 +26,8 @@ export default async function Documents({
       </main>
     );
   const { accessToken: _, ...auth } = await withAuth();
+  const agent = (await headers()).get("user-agent") ?? "";
+  const desktop = agent.includes(" InkwriteDesktop/1");
   if (!auth.user) {
     const choices = signInChoices(
       (await cookies()).get(methodCookie)?.value,
@@ -33,6 +35,7 @@ export default async function Documents({
     const retry = (await searchParams).signin === "retry";
     return (
       <Welcome
+        initialDesktop={desktop}
         id={id}
         choices={choices}
         retry={retry}
@@ -42,7 +45,7 @@ export default async function Documents({
   }
   return (
     <AuthKitProvider initialAuth={auth}>
-      <CloudProvider id={id} />
+      <CloudProvider id={id} desktop={desktop} />
     </AuthKitProvider>
   );
 }

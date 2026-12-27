@@ -26,7 +26,7 @@ function useWorkOS() {
   return { isLoading: loading, isAuthenticated: !!user, fetchAccessToken };
 }
 
-function Account({ id }: { id?: string }) {
+function Account({ id, desktop }: { id?: string; desktop: boolean }) {
   const { isLoading, isAuthenticated } = useConvexAuth();
   const { user } = useAuth();
   const connect = useAction(api.users.connect);
@@ -53,18 +53,19 @@ function Account({ id }: { id?: string }) {
         <button className="cloud-primary" onClick={() => location.reload()}>
           Try again
         </button>
+        {desktop && <a className="cloud-button" href="/playground">Write on this device</a>}
       </main>
     );
   if (!isAuthenticated || !user || profile !== user.id) return <Pending />;
   return id ? <Document key={id} documentKey={id} /> : <Library />;
 }
 
-export function CloudProvider({ id }: { id?: string }) {
+export function CloudProvider({ id, desktop }: { id?: string; desktop: boolean }) {
   const [client] = useState(() => new ConvexReactClient(process.env.NEXT_PUBLIC_CONVEX_URL!));
   return (
     <ConvexProviderWithAuth client={client} useAuth={useWorkOS}>
-      <Account id={id} />
-      <Opening documentId={id} />
+      <Account id={id} desktop={desktop} />
+      <Opening documentId={id} desktop={desktop} />
     </ConvexProviderWithAuth>
   );
 }

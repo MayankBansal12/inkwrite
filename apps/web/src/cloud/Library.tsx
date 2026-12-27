@@ -211,7 +211,7 @@ export default function Library() {
             </Menu.Item>
             <Menu.Item onClick={() => location.assign("/playground")}>
               <FileText size={15} />
-              Playground
+              {typeof window !== "undefined" && window.inkLogin ? "Write on this device" : "Playground"}
             </Menu.Item>
             <Menu.Item
               onClick={() =>

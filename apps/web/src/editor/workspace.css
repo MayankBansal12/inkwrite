@@ -81,6 +81,7 @@ input.doc-name { outline:0; width:240px; color:inherit; }
 .shelf-bar button:first-child span:last-child { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .shelf-bar button svg { flex:none; }
 .shelf-bar .inkwrite-mark { width:22px; height:20px; }
+.shelf-logo { display:flex; align-items:center; gap:4px; padding-left:10px; }
 .shelf-bar label { min-width:0; display:flex; align-items:center; gap:8px; background:var(--panel);
   padding:0 12px; border-radius:var(--control); color:var(--muted); }
 .shelf-bar label:focus-within,.chat-compose:focus-within { box-shadow:0 0 0 1px color-mix(in srgb,var(--text) 16%,transparent),var(--shadow); }
@@ -90,6 +91,9 @@ input.doc-name { outline:0; width:240px; color:inherit; }
 .shelf-inner { width:min(1000px,calc(100% - 60px)); margin:clamp(36px,7vh,84px) auto 100px; }
 .shelf-title,.shelf-options { display:flex; align-items:center; gap:6px; }
 .shelf-title { justify-content:space-between; }
+.shelf-cloud { display:flex; align-items:center; gap:6px; flex:none; padding:9px 13px; color:var(--accent);
+  background:var(--accent-soft); border:none; border-radius:var(--control); font:550 14px "DM Sans",sans-serif; }
+.shelf-cloud:hover { background:var(--faint); }
 .shelf-title h1 { margin:0; font-size:clamp(30px,4.8cqw,44px); line-height:1.1; letter-spacing:-.06em; font-weight:630; overflow-wrap:anywhere; }
 .shelf-title sup { font:500 13px var(--mono); vertical-align:top; display:inline-block; margin:6px 0 0 8px; color:var(--muted); letter-spacing:0; }
 .shelf-bar .shelf-new { flex:none; background:var(--text); color:var(--bg); padding:9px 14px; }

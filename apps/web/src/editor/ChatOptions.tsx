@@ -50,7 +50,13 @@ export function ChatOptions({thread,fileId,save,back,initial}:{
     </> : <>
       <strong>Reference a document</strong>
       <p>Its saved text will be included with messages until you remove it. The assistant can only edit the current document.</p>
-      {!docs.length && <small>No other documents available</small>}
+      {window.pickLocalReference && <button onClick={async () => {
+        try {
+          const choice = await window.pickLocalReference?.();
+          if (choice) save({...thread, reference:{id:crypto.randomUUID(), ...choice}});
+        } catch { fail("Couldn’t open your local documents."); }
+      }}><BookOpen size={15}/>Choose from this device…</button>}
+      {!window.pickLocalReference && !docs.length && <small>No other documents available</small>}
       {docs.map(item=><button key={item.id} disabled={!!selected} onClick={()=>choose(item)}>
         <BookOpen size={15}/>{item.name||item.title}
       </button>)}

@@ -21,6 +21,9 @@ function setSession(key: string, value?: string) {
 export function useDocSaver(id:string, onError: (message: string | null) => void, position: () => WritingPosition | undefined) {
   const UNSAVED = docKey(id,"wavmo.unsaved");
   const POSITION = docKey(id,"wavmo.position");
+  // Installed apps have a single local editor. Its bookmark can outlive a window,
+  // while separate browser tabs should keep independent reading positions.
+  const positionStorage = () => location.protocol === "inkwrite:" ? localStorage : sessionStorage;
   const DRAFT = docKey(id,"wavmo.draft");
   const pending = useRef<JSONContent | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -133,7 +136,10 @@ export function useDocSaver(id:string, onError: (message: string | null) => void
     }
     const caret = position();
     const version = getSession(DRAFT) ?? backup?.next ?? revision.current;
-    setSession(POSITION, caret && JSON.stringify({ ...caret, revision: version }));
+    try {
+      if (caret) positionStorage().setItem(POSITION, JSON.stringify({ ...caret, revision: version }));
+      else if (revision.current) positionStorage().removeItem(POSITION);
+    } catch { /* A missing bookmark must never prevent the manuscript write. */ }
     if (change) void write(change);
   };
   const onClose = useEffectEvent(checkpoint);
@@ -163,7 +169,7 @@ export function useDocSaver(id:string, onError: (message: string | null) => void
     },
     resume(): WritingPosition | undefined {
       try {
-        const saved = JSON.parse(getSession(POSITION) ?? "null");
+        const saved = JSON.parse(positionStorage().getItem(POSITION) ?? "null");
         const current = getSession(DRAFT) ?? revision.current;
         if (current && saved?.revision === current && Number.isInteger(saved.head)) return saved;
       } catch { /* Fall back to the document's default position. */ }

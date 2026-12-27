@@ -215,7 +215,48 @@ export async function files() {
   });
 }
 
-export async function editFile(id:string, patch:FilePatch) {
+// Metadata and conversations use independent transactions from the manuscript.
+// A desktop quit must also wait for writes issued by an unmounted panel.
+const pending = new Set<Promise<unknown>>();
+const retry = new Map<string, () => Promise<unknown>>();
+// The cloud editor's chat is still local IndexedDB data. Include those
+// writes in Chromium's existing unsaved-changes check on desktop.
+function waitForChat(event: BeforeUnloadEvent) {
+  if (!pending.size) return;
+  event.preventDefault();
+  event.returnValue = true;
+}
+function tracked<T>(key: string, write: () => Promise<T>) {
+  const task = write();
+  if (!pending.size && typeof window !== "undefined" && window.inkLogin)
+    window.addEventListener("beforeunload", waitForChat);
+  pending.add(task);
+  const finished = () => {
+    pending.delete(task);
+    if (!pending.size && typeof window !== "undefined" && window.inkLogin)
+      window.removeEventListener("beforeunload", waitForChat);
+  };
+  task.then(() => {
+    finished();
+    retry.delete(key);
+  }, () => {
+    finished();
+    if (typeof location !== "undefined" && location.protocol === "inkwrite:") retry.set(key, () => tracked(key, write));
+  });
+  return task;
+}
+
+export async function finishLocalWrites() {
+  for (const write of [...retry.values()]) await write();
+  while (pending.size) await Promise.allSettled([...pending]);
+  if (retry.size) throw new Error("Changes are still unsaved.");
+}
+
+export function editFile(id:string, patch:FilePatch) {
+  return tracked("file:" + id + ":" + Object.keys(patch).sort().join(","), () => changeFile(id, patch));
+}
+
+async function changeFile(id:string, patch:FilePatch) {
   const tx = (await db).transaction("kv","readwrite");
   updateFile(tx.objectStore("kv"),id,patch);
   return done(tx);
@@ -327,7 +368,11 @@ async function commitVersion(id:string, {doc,index,kind,token,date}:LocalVersion
 
 // Check and write in one IndexedDB transaction. A stale tab can keep typing
 // into a separate conversation, but cannot replace newer turns or preferences.
-export async function saveChat(key:string,base:string|undefined,next:import("./conversation").Thread) {
+export function saveChat(key:string,base:string|undefined,next:import("./conversation").Thread) {
+  return tracked("chat:" + key, () => writeChat(key, base, next));
+}
+
+async function writeChat(key:string,base:string|undefined,next:import("./conversation").Thread) {
   const tx=(await db).transaction("kv","readwrite");
   const store=tx.objectStore("kv");
   const read=store.get(key);

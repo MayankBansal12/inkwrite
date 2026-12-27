@@ -6,7 +6,7 @@ export function Pending() {
   return <span hidden className="cloud-pending" />;
 }
 
-export function Opening({ documentId }: { documentId?: string }) {
+export function Opening({ documentId, desktop }: { documentId?: string; desktop: boolean }) {
   return (
     <main className="cloud-center cloud-opening">
       <div role="status">
@@ -26,6 +26,7 @@ export function Opening({ documentId }: { documentId?: string }) {
         <a className="cloud-button" href="">
           Try again
         </a>
+        {desktop && <a className="cloud-button" href="/playground">Write on this device</a>}
       </div>
     </main>
   );

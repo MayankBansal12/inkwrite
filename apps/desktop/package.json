@@ -1,0 +1,39 @@
+{
+  "name": "inkwrite-desktop",
+  "version": "0.3.0",
+  "private": true,
+  "description": "A writing workspace for text, sketches and diagrams.",
+  "author": "Inkwrite",
+  "homepage": "https://inkwrite.page",
+  "desktopName": "page.inkwrite.desktop",
+  "productName": "Inkwrite",
+  "main": "main.cjs",
+  "scripts": {
+    "bundle": "vite build",
+    "start": "pnpm bundle && electron .",
+    "install:preview": "node install-preview.mjs",
+    "pack": "pnpm bundle && electron-builder --dir --publish never",
+    "package": "pnpm bundle && electron-builder --publish never",
+    "test": "node --test smoke.test.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "playwright": "1.66.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sharp": "0.35.6",
+    "vite": "8.4.6"
+  },
+  "build": {
+    "appId": "page.inkwrite.desktop",
+    "files": ["main.cjs", "preload.cjs", "services.cjs", "bridge.cjs", "window.cjs", "oauth.cjs", "build/**/*"],
+    "directories": { "buildResources": "resources" },
+    "icon": "build/icon.png",
+    "linux": { "icon": "build/icons", "target": ["AppImage", "rpm", "deb"], "syncDesktopName": true, "maintainer": "Inkwrite", "category": "Office", "executableName": "inkwrite" },
+    "rpm": { "compression": "gzip" },
+    "deb": { "compression": "gz" },
+    "win": { "target": "nsis" },
+    "mac": { "target": "dmg", "category": "public.app-category.productivity" }
+  }
+}

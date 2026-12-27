@@ -83,6 +83,7 @@
 .cloud-slow-start a {
   margin-top: 16px;
 }
+.cloud-slow-start a + a { margin-left: 10px; }
 @keyframes show-retry {
   to { visibility: visible; }
 }

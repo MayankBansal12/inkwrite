@@ -1,0 +1,13 @@
+.reference-picker { display:flex; flex-direction:column; gap:12px; height:100dvh; padding:24px; color:var(--text); background:var(--bg); }
+.reference-picker h1 { font-size:20px; letter-spacing:-.04em; margin:0; }
+.reference-picker p { font-size:14px; color:var(--muted); margin:0; }
+.reference-picker input { background:var(--faint); border:1px solid var(--line); color:inherit; border-radius:12px; font:inherit; padding:9px 12px; }
+.reference-picker section { flex:1; overflow:auto; }
+.reference-picker button { display:flex; align-items:center; padding:10px 12px; gap:10px; border:0; border-radius:10px; background:none; color:inherit; font:inherit; cursor:pointer; }
+.reference-picker section button { width:100%; }
+.reference-picker section span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.reference-picker button:hover { background:var(--faint); }
+.reference-picker button[aria-pressed=true] { background:var(--accent-soft); color:var(--accent); }
+.reference-picker footer { display:flex; gap:8px; justify-content:flex-end; }
+.reference-picker footer button:last-child { background:var(--text); color:var(--bg); }
+.reference-picker button:disabled { opacity:.45; cursor:default; }

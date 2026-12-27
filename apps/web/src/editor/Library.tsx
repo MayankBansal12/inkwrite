@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { blockText, editFile, files, readDocument, summarize, type FileInfo, type FilePatch } from "./store";
 import { renderMath, svgDataUrl } from "./render";
 import { MathText } from "./MathText";
+import { EditorLogo } from "./EditorLogo";
 import { blankDoc } from "./sample";
 import { scenes } from "./examples";
 
@@ -56,9 +57,10 @@ export function NameDialog({title,value,close,save,folders}: {
 const examples = ["Journal","Research","Engineering"];
 type Filter = "All"|"Starred"|"Archive";
 type Props = {
+  openCloud?:()=>void;
   theme?:string; current?:string; activeDoc:JSONContent; currentName:string;
   navigate:(id?:string,initial?:JSONContent,folder?:string,name?:string)=>Promise<void>;
-  openMatch:(id:string,query:string)=>void; back:()=>void; changed:(info:FileInfo)=>void; error:string|null;
+  openMatch:(id:string,query:string)=>void; back?:()=>void; changed:(info:FileInfo)=>void; error:string|null;
 };
 
 // Load vectors only for visible cards, keeping heavy drawings out of the
@@ -143,7 +145,7 @@ function matchExcerpt(text:string,query:string,formulae:Formula[]=[]) {
   return <span className="match-line">{start>40?"…":""}{pieces}{pos<text.length?"…":""}</span>;
 }
 
-export function Library({theme,current,activeDoc,currentName,navigate,openMatch,back,changed,error}:Props) {
+export function Library({openCloud,theme,current,activeDoc,currentName,navigate,openMatch,back,changed,error}:Props) {
   const [items,setItems] = useState<FileInfo[]>([]);
   const [filter,show] = useState<Filter>("All");
   const [folder,setFolder] = useState("");
@@ -195,7 +197,7 @@ export function Library({theme,current,activeDoc,currentName,navigate,openMatch,
         e.preventDefault();
         if (query) search("");
         else if (folder) setFolder("");
-        else back();
+        else back?.();
       }
     };
     window.addEventListener("keydown",key);
@@ -228,7 +230,8 @@ export function Library({theme,current,activeDoc,currentName,navigate,openMatch,
   const newDoc = () => void navigate(undefined,undefined,folder||undefined);
   return <div className="library">
     <header className="shelf-bar">
-      <button title="Back to writing" aria-label="Back to document" onClick={back}><ArrowLeft size={16}/><span className="inkwrite-mark"/><span>{currentName}</span></button>
+      {back ? <button title="Back to writing" aria-label="Back to document" onClick={back}><ArrowLeft size={16}/><span className="inkwrite-mark"/><span>{currentName}</span></button>
+        : <span className="shelf-logo"><EditorLogo/></span>}
       <label><Search size={16}/><input type="search" aria-label="Search documents" placeholder="Search" value={query}
         ref={searchBox} onChange={e=>search(e.target.value)}
         onKeyDown={e=>{
@@ -246,7 +249,10 @@ export function Library({theme,current,activeDoc,currentName,navigate,openMatch,
     <main className="shelf">
       <div className="shelf-inner">
         <div className="shelf-title">
-          <h1>{folder || (filter==="All" ? "Documents" : filter)}<sup>{visible.length}</sup></h1>
+          <h1>{folder || (filter==="All" ? (openCloud ? "On this device" : "Documents") : filter)}<sup>{visible.length}</sup></h1>
+          {openCloud && <button className="shelf-cloud" onClick={()=>openCloud()} title="Sign in or open your cloud documents">
+            Cloud documents <ArrowUpRight size={16}/>
+          </button>}
         </div>
         <div className="shelf-options">
           {(["All","Starred","Archive"] as const).map((name,i)=>{
@@ -299,7 +305,7 @@ export function Library({theme,current,activeDoc,currentName,navigate,openMatch,
                   <strong>{file.starred && <Star size={13} fill="currentColor"/>}{name}</strong>
                   {searching && (matchExcerpt(bodies.get(file.id)?.text ?? file.excerpt,term,bodies.get(file.id)?.formulae) ??
                     matchExcerpt(file.name || file.title,term) ?? matchExcerpt(file.title,term) ?? matchExcerpt(file.folder ?? "",term))}
-                  <small>{file.id===current && <em>Open</em>}{file.folder && file.folder+" · "}<time title={date.toLocaleString()}>{date.toLocaleDateString(undefined,{month:"short",day:"numeric"})}</time></small>
+                  <small>{file.id===current && <em>{!back ? "Last opened" : "Open"}</em>}{file.folder && file.folder+" · "}<time title={date.toLocaleString()}>{date.toLocaleDateString(undefined,{month:"short",day:"numeric"})}</time></small>
                 </div>
               </button>
               <Menu.Root modal={false}>

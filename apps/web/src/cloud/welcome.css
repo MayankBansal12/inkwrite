@@ -13,6 +13,22 @@
   padding: clamp(32px, 8vh, 80px) 32px 36px;
   gap: 50px;
 }
+.welcome-device {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 360px);
+  padding: 14px 16px;
+  border-radius: 14px;
+  color: #2b2f8f;
+  background: #f2f2fa;
+  text-decoration: none;
+}
+.welcome-device:hover { background: #eaeafb; }
+.welcome-device span { flex: 1; font-size: 13px; color: #62616d; }
+.welcome-device strong { display: block; font-size: 15px; font-weight: 600; color: #25263b; }
+.welcome[data-desktop] .welcome-sheet { gap: clamp(16px, 4vh, 42px); }
+.welcome[data-desktop] .welcome-more { min-height: 0; }
 .welcome-brand {
   width: min(100%, 360px);
   display: flex;
@@ -234,4 +250,19 @@
   .welcome-or {
     margin: 12px 0;
   }
+}
+
+/* Keep both choices in reach at the desktop window's minimum height. */
+@media (max-height: 700px) {
+  .welcome[data-desktop] { grid-template-rows: auto; grid-template-columns: minmax(430px, 50%) 1fr; }
+  .welcome[data-desktop] .welcome-art { grid-area: 1 / 2; }
+  .welcome[data-desktop] .welcome-sheet { padding-block: 14px; gap: 10px; }
+  .welcome[data-desktop] h1:has(+ :not(p)) { margin-bottom: 14px; }
+  .welcome[data-desktop] .welcome-or { margin: 8px 0; }
+  .welcome[data-desktop] :is(.welcome-social a, form label, form button) { min-height: 42px; }
+  .welcome[data-desktop] .welcome-device { padding-block: 10px; }
+}
+@media (max-width: 600px) {
+  .welcome[data-desktop] { grid-template-columns: 1fr; grid-template-rows: auto; }
+  .welcome[data-desktop] .welcome-art { display: none; }
 }

@@ -114,3 +114,6 @@
   .photo-tools .height-field { font-size:0; }
   .photo-tools .height-field input { font-size:12px; }
 }
+
+.photo-external { display:grid; gap:5px; padding:16px; font-size:14px; background:var(--faint); border-radius:12px; overflow-wrap:anywhere; }
+.photo-external a { color:var(--accent); }

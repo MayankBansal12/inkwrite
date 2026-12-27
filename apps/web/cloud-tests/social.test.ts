@@ -6,15 +6,18 @@ import { GET as callback } from "../src/app/callback/route";
 
 const { session, exchange } = vi.hoisted(() => {
   process.env.WORKOS_COOKIE_PASSWORD = crypto.randomUUID();
+  process.env.WORKOS_CLIENT_ID = "client_test";
   process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI = "https://inkwrite.example.test/callback";
   return { session: vi.fn(), exchange: vi.fn() };
 });
 vi.mock("server-only", () => ({}));
+vi.mock("@/cloud/desktopAuth", () => import("../src/cloud/desktopAuth"));
 vi.mock("@/cloud/auth", () => import("../src/cloud/auth"));
 vi.mock("@/cloud/signInMethods", () => import("../src/cloud/signInMethods"));
 vi.mock("@workos-inc/authkit-nextjs", () => ({
   getWorkOS: () => ({
     userManagement: {
+      getAuthorizationUrl: () => "https://api.workos.com/",
       getAuthorizationUrlWithPKCE: async () => ({
         state: "test-state",
         codeVerifier: "verifier",
@@ -77,4 +80,32 @@ test("cancellations and login failures leave the previous preference alone", asy
   session.mockRejectedValueOnce(new Error("Session failed"));
   const failed = await attempt("state=test-state&code=test");
   expect(failed.cookies.has("ink-last-method")).toBe(false);
+});
+
+test("desktop authorization requires a matching verifier and only redirects to loopback", async () => {
+  const { POST } = await import("../src/app/desktop/session/route");
+  const { createHash } = await import("node:crypto");
+  const verifier = "V".repeat(43), nonce = "N".repeat(43);
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  const start = { action: "start", nonce, challenge, provider: "AppleOAuth", port: 58403 };
+  const send = (payload: object, headers = {}) => POST(new NextRequest("https://inkwrite.example.test/desktop/session", {
+    method: "POST", headers: { "content-type": "application/json", "x-inkwrite-desktop": "1", ...headers },
+    body: JSON.stringify(payload),
+  }));
+  expect((await send(start, { origin: "https://external.example" })).status).toBe(400);
+  expect((await send({ ...start, port: 80 })).status).toBe(400);
+  expect((await send({ ...start, nonce: "../" })).status).toBe(400);
+  expect((await send({ ...start, provider: "other" })).status).toBe(400);
+  const { state } = await (await send(start)).json();
+  const back = await callback(new NextRequest("https://inkwrite.example.test/callback?code=test&state=" + encodeURIComponent(state)));
+  expect(back.headers.get("location")).toBe("http://127.0.0.1:58403/" + nonce + "?code=test");
+  expect(back.headers.get("set-cookie")).toBeNull();
+  const finish = { action: "finish", code: "test", state, verifier };
+  expect((await send({ ...finish, verifier: nonce })).status).toBe(400);
+  expect((await send({ ...finish, state: "desktop.invalid" })).status).toBe(400);
+  expect(exchange).not.toHaveBeenCalled();
+  exchange.mockResolvedValueOnce({ user: { id: "mock" } });
+  expect((await send(finish)).status).toBe(200);
+  expect(exchange).toHaveBeenCalledWith({ code: "test", codeVerifier: verifier });
+  expect(session).toHaveBeenCalledTimes(1);
 });

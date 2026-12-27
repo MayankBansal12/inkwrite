@@ -6,14 +6,14 @@ import { Menu } from "@base-ui/react/menu";
 import { ChevronDown, FilePlus2, BookOpen, Baseline, History, RotateCcw, HardDrive } from "lucide-react";
 import { closeHistory } from "@tiptap/pm/history";
 import { getSchema, type Editor as TiptapEditor, type JSONContent } from "@tiptap/react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Appearance, useAppearance } from "./Appearance";
 import { loadDrawingEditor } from "./blocks/drawing";
 import { syncTextSelection } from "./links";
 import { Editor, extensions, readingPosition, type ReadingPosition, type WritingPosition } from "./Editor";
 import { blankDoc, sampleDoc } from "./sample";
 import { VersionHistory } from "./VersionHistory";
-import { saveVersion, previousDocument, ensureFile, editFile, createFile, summarize, type FileInfo } from "./store";
+import { finishLocalWrites, saveVersion, previousDocument, ensureFile, editFile, createFile, summarize, type FileInfo } from "./store";
 import { useDocSaver } from "./useDocSaver";
 import { Library, Rail } from "./Library";
 import { prepareImagesForDownload } from "./blocks/imageGeometry";
@@ -93,7 +93,14 @@ function lastDocument() {
   catch { return "main"; }
 }
 
-export function App() {
+type DesktopCommand = "new" | "library" | "print" | "export" | "focus" | "close";
+type Desktop = {
+  browsing: (active: boolean) => void;
+  openCloud: () => void;
+  subscribe(handle: (command: DesktopCommand) => Promise<void>): () => void;
+};
+
+export function App({ desktop }: { desktop?: Desktop } = {}) {
   const [fileId, open] = useState(lastDocument);
   const jump = useRef("");
   const [library, showLibrary] = useState(() => new URLSearchParams(location.search).get("workspace") === "documents");
@@ -113,17 +120,18 @@ export function App() {
       localStorage.setItem("wavmo.last", fileId);
     } catch { /* Keep the active document in memory if storage is restricted. */ }
   }, [fileId]);
-  return <Workspace jump={jump} key={fileId} fileId={fileId} open={open} library={library} showLibrary={showLibrary} chat={chat} showChat={showChat} />;
+  return <Workspace desktop={desktop} jump={jump} key={fileId} fileId={fileId} open={open} library={library} showLibrary={showLibrary} chat={chat} showChat={showChat} />;
 }
 
 type WorkspaceProps = {
+  desktop?: Desktop;
   jump:React.MutableRefObject<string>;
   fileId:string; open:(id:string) => void;
   library:boolean; showLibrary:(show:boolean) => void;
   chat:boolean; showChat:(show:boolean) => void;
 };
 
-function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:WorkspaceProps) {
+function Workspace({desktop,jump,fileId, open, library, showLibrary, chat, showChat}:WorkspaceProps) {
   const [file, setFile] = useState<FileInfo>();
   const [renaming, rename] = useState(false);
   const navigating = useRef(false);
@@ -322,6 +330,10 @@ function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:Wor
   const centered = focus && !library;
   const summary = summarize({content:doc.content?.slice(0,4)});
   const title = file?.name || summary.title;
+  useEffect(() => {
+    if (desktop) document.title = library ? "All documents" : title || "Untitled";
+  }, [desktop, library, title]);
+  useEffect(() => { desktop?.browsing(library); }, [desktop, library]);
   const download = async () => {
     let snapshot;
     try {
@@ -441,6 +453,22 @@ function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:Wor
   const chatButton = <button className="brand chat-toggle" aria-label="Ask Ink" title="Ask Ink, your AI writing assistant" aria-expanded={chat}
     onMouseDown={e => e.preventDefault()} onClick={toggleChat}><Ink size={21}/><span>Ask Ink</span></button>;
   const newDoc = () => void navigate();
+  const onDesktopCommand = useEffectEvent(async (command: DesktopCommand) => {
+    if (command === "close") {
+      if (opening === "ready") await saver.leave();
+      await finishLocalWrites();
+      return;
+    }
+    if (opening !== "ready" || request || history || renaming || navigating.current ||
+        document.querySelector(".drawing-editor,.math-editor,.html-editor,.menu-list")) return;
+    if (command === "new") return navigate();
+    if (command === "library") return browse();
+    if (library) return;
+    if (command === "print") window.print();
+    if (command === "export") await download();
+    if (command === "focus") toggleFocus();
+  });
+  useLayoutEffect(() => desktop?.subscribe(command => onDesktopCommand(command)), [desktop]);
   if (opening === "failed" && !library) return <div className="opening-document" role="alert">
     Couldn’t open this document.
     <button onClick={() => window.location.reload()}>Retry</button>
@@ -453,8 +481,9 @@ function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:Wor
       data-theme={appearance.prefs.theme} style={appearance.style}>
       {!centered && !library && <Rail create={newDoc} outline={outline} find={find} focus={toggleFocus}
         toggleOutline={() => { if (!outline && innerWidth < 1270) showChat(false); setOutline(!outline); }} />}
-      {library && <Library theme={appearance.prefs.theme} current={opening === "ready" ? fileId : undefined} activeDoc={doc}
-        currentName={opening === "ready" ? title : "Back"} navigate={navigate} back={returnToPage}
+      {library && <Library openCloud={desktop?.openCloud} theme={appearance.prefs.theme} current={opening === "ready" ? fileId : undefined} activeDoc={doc}
+        currentName={opening === "ready" ? title : "Back"} navigate={navigate}
+        back={desktop && new URLSearchParams(location.search).has("workspace") ? undefined : returnToPage}
         openMatch={(id,term)=>{jump.current=term; void navigate(id);}}
         changed={info => {if (info.id === fileId) setFile(info);}} error={error} />}
       {opening === "ready" && <div className="desk-main" hidden={library}>
@@ -476,7 +505,7 @@ function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:Wor
             <Menu.Portal><Menu.Positioner align="start" sideOffset={16} className="file-position">
               <Menu.Popup finalFocus={false} className="menu-list" data-theme={appearance.prefs.theme}>
                 <Menu.Item onClick={newDoc}><Plus size={16}/>New document</Menu.Item>
-                {process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI && <Menu.Item onClick={()=>window.location.assign("/docs")}><LayoutGrid size={16}/>Cloud documents</Menu.Item>}
+                {(desktop || process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI) && <Menu.Item onClick={()=>desktop ? desktop.openCloud() : window.location.assign("/docs")}><LayoutGrid size={16}/>Cloud documents</Menu.Item>}
                 <Menu.Group className="compact-actions">
                   <Menu.Item onClick={find}><Search size={16}/>Find and replace</Menu.Item>
                   <Menu.Item onClick={toggleFocus}><Scan size={16}/>Focus mode</Menu.Item>
@@ -497,6 +526,7 @@ function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:Wor
                 </Menu.Item>}
                 <div className="save-status"><HardDrive size={15}/>
                   {error ? "Check save status" : saver.saving ? "Saving…" : saver.conflict ? "Draft saved separately" :
+                    desktop ? (saver.recovered ? "Recovered on this device" : pristine ? "Autosaves on this device" : "Saved on this device") :
                     saver.recovered ? "Recovered in this browser" : pristine ? "Autosaves in this browser" : "Saved in this browser"}
                 </div>
               </Menu.Popup>

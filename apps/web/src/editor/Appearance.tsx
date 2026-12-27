@@ -4,6 +4,16 @@ import { fonts } from "./typography";
 
 const defaults = { font: "Sans", custom: "", size: 18, spacing: "Normal", width: "Normal", theme: "Light" };
 type Preferences = typeof defaults;
+declare global {
+  interface Window {
+    inkPage?: {
+      read(): Preferences | null;
+      save(value: Preferences): void;
+      listen(handle: (prefs: Preferences) => void): () => void;
+    };
+    pickLocalReference?: () => Promise<{ label: string; text: string } | null>;
+  }
+}
 const storageKey = "wavmo.appearance";
 const spacing: Record<string, number> = { Tight: 1.4, Normal: 1.7, Loose: 2 };
 const widths: Record<string, number> = { Narrow: 580, Normal: 720, Wide: 960 };
@@ -11,11 +21,13 @@ const widths: Record<string, number> = { Narrow: 580, Normal: 720, Wide: 960 };
 export function useAppearance(persist = true) {
   const [prefs, update] = useState<Preferences>(() => {
     if (!persist) return defaults;
-    try { return { ...defaults, ...JSON.parse(localStorage.getItem(storageKey) ?? "{}") }; }
+    try { return window.inkPage?.read() ?? { ...defaults, ...JSON.parse(localStorage.getItem(storageKey) ?? "{}") }; }
     catch { return defaults; }
   });
+  useEffect(() => persist ? window.inkPage?.listen(update) : undefined, [persist]);
   useEffect(() => {
     if (!persist) return;
+    window.inkPage?.save(prefs);
     try { localStorage.setItem(storageKey, JSON.stringify(prefs)); }
     catch { /* Preferences can still be used in a storage-restricted browser. */ }
   }, [prefs, persist]);

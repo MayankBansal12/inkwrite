@@ -30,7 +30,12 @@ export function Share({ file, avatar, close }: { avatar?: number; file: OpenDocu
   const [removing, remove] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, copy] = useState(false);
-  const url = location.origin + "/docs/" + file.id;
+  // Loopback URLs only work on the writer's machine. Share the configured
+  // web address when the desktop preview connects to a local Next server.
+  const callback = process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI;
+  const host = /Electron\//.test(navigator.userAgent) && ["localhost", "127.0.0.1"].includes(location.hostname)
+    && callback?.startsWith("https://") ? new URL(callback).origin : location.origin;
+  const url = host + "/docs/" + file.id;
   const email = address.trim().toLowerCase();
   const duplicate = file.grants.some((g) => g.email === email) || user?.email?.toLowerCase() === email;
   const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !duplicate;
