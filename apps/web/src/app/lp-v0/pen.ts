@@ -22,6 +22,7 @@
 // - The editor (Takeaway.tsx) takes the text, caret, focus and any held keys
 //   from the field in one frame, then sets `live` and keeps the draft itself.
 
+import { edition } from "./daylight";
 import { draftKey, type Pen } from "./draft";
 import { films, startFilm, type Films } from "./film";
 
@@ -229,4 +230,4 @@ function film(files: Films, start: typeof startFilm) {
 }
 
 export const penScript = `(${pen.toString()})(${JSON.stringify(draftKey)});(${film.toString()})(${JSON.stringify(films)},${startFilm.toString()})`;
-export const firstScript = `(${first.toString()})()`;
+export const firstScript = `document.getElementById("top").dataset.look=(${edition.toString()})();(${first.toString()})()`;
