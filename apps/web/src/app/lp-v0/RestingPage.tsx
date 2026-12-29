@@ -1,26 +1,16 @@
-import katex from "katex";
-// Only the rules this static maths uses (lp-v0/assets/katex/critical.py), so the
-// formula is styled at first paint; the editor brings the full sheet.
-import "./katex-rest.css";
 import { drawing } from "./model";
-import { page } from "./recording";
+import { title, explanation } from "./recording";
 import styles from "./rest.module.css";
 
-// The same final document supplies both the static HTML and editor handoff.
-// Only local, fixed demo content is serialized here.
+// Same illustration before the editor loads, with no second iframe.
 export function RestingPage() {
-  const [title,problem,sketch,question,formula]=page.content;
-  const line=(node:object)=>(node as {content:{text:string}[]}).content[0].text;
-  const attrs=(node:object)=>(node as {attrs:Record<string,string>}).attrs;
   return <div className={styles.page}>
-    <h3>{line(title)}</h3>
-    <p>{line(problem)}</p>
-    <div className={styles.sketch} dangerouslySetInnerHTML={{__html:attrs(sketch).svg}} />
-    <p>{line(question)}</p>
-    <div className={styles.formula} dangerouslySetInnerHTML={{__html:katex.renderToString(attrs(formula).latex,{displayMode:true})}}/>
+    <h3>{title}</h3>
+    <p>{explanation}</p>
     <div className={styles.model}>
-      <div className={styles.lamp} dangerouslySetInnerHTML={{__html:drawing.replaceAll('id="','id="rest-').replace("url(#light)","url(#rest-light)")}}/>
-      <div className={styles.meter}>Lamp <i/><span><small>Light on the page</small><strong>1,200</strong> lux</span></div>
+      {/* biome-ignore lint/security/noDangerouslySetInnerHtml: fixed local SVG from model.ts without user data. */}
+      <div dangerouslySetInnerHTML={{__html:drawing.replace('color="#ffb363"', 'color="#47445e"')}}/>
+      <div className={styles.meter}><span>Audience<br/>0%</span><i/><span>Echo<br/>2.4 s</span></div>
     </div>
   </div>;
 }

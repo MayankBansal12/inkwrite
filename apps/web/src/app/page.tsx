@@ -7,7 +7,7 @@ const image = {
   url: "/lp-v0/opengraph-image.jpg",
   width: 1200,
   height: 630,
-  alt: "Inkwrite — an editor that makes you want to write",
+  alt: "inkwrite. the best writing experience on the internet.",
 };
 export const metadata: Metadata = {
   ...landing,

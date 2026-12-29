@@ -4,7 +4,7 @@ let cancel: (()=>void) | undefined;
 export const navigating = () => travelling;
 
 export function goTo(id:string) {
-  const destination=document.getElementById(id==="how-it-feels"?"lamp-player":id);
+  const destination=document.getElementById(id==="how-it-feels"?"diagram-player":id);
   if(!destination) return;
   const player=destination.matches("[data-id]")?destination:destination.querySelector<HTMLElement>(":scope > [data-id]");
   const target=player??destination;

@@ -7,10 +7,8 @@
 // own capture listener on the document stops a click or key aimed at a part of
 // the page it is still hydrating, so a listener anywhere later would miss it.
 //
-// - "start writing" (hero, nav, footer): the pen makes the jump and focuses the
-//   plain field in the same gesture. The hydrated link does the same afterwards
-//   (navigation.ts), so its scroll simply carries on. Once the editor is in
-//   charge, the pen asks it to take the pen (the "take-pen" event).
+// - Links to the inline draft focus its plain field in the same gesture.
+//   Once the editor is in charge, it takes focus instead.
 // - Once someone has asked for the draft (that link, or focusing the field),
 //   keys that would land anywhere but a text field (the page itself, or the
 //   link just pressed) are held, and typed into the field or the editor as
@@ -80,7 +78,7 @@ function pen(key: string) {
     if (P.starter) section.dataset.starter = P.starter;
     else delete section.dataset.starter;
     section.toggleAttribute("data-written", !P.starter && !!f?.value);
-    for (const b of Array.from(section.querySelectorAll("[data-start]"))) b.setAttribute("aria-pressed", String(b.getAttribute("data-start") === P.starter));
+    for (const b of Array.from(section.querySelectorAll("[data-start]"))) b.setAttribute("aria-pressed", String(b.getAttribute("data-start") === (P.starter ?? "")));
   };
   const type = (f: HTMLTextAreaElement, keys: string[]) => {
     for (const k of keys) {
@@ -138,7 +136,8 @@ function pen(key: string) {
     const name = choice.getAttribute("data-start")!, section = turn();
     if (P.live) { section?.dispatchEvent(new CustomEvent("starter", { detail: name })); return; }
     if (section?.hasAttribute("data-written")) return;
-    P.starter = P.starter === name ? undefined : name;
+    if (P.starter === name) return;
+    P.starter = name || undefined;
     // A starter restored as plain text gives way to the new choice.
     const f = plain();
     if (f?.value) { f.value = ""; save(f); }
@@ -146,7 +145,30 @@ function pen(key: string) {
     section?.dispatchEvent(new Event("starter-pending"));
   }, true);
   addEventListener("click", (e: MouseEvent) => {
-    const link = (e.target as Element).closest?.('a[href="#your-turn"]');
+    const target = e.target as Element;
+    const start = target.closest?.('#top a[href="/playground?start=blank"]');
+    const section = turn();
+    if (start && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.button &&
+        section?.matches("[data-written],[data-starter]")) {
+      e.preventDefault();
+      const open = section.querySelector<HTMLButtonElement>("[data-open-draft]");
+      if (open) open.click();
+      else {
+        P.openDraft = true;
+        section.dispatchEvent(new Event("starter-pending"));
+      }
+      return;
+    }
+    if (top.dataset.look === "dusk" && start) {
+      // The first visit inherits night mode, including before hydration.
+      // Once a writer has picked a background it always wins.
+      try {
+        if (!localStorage.getItem("wavmo.appearance")) {
+          localStorage.setItem("wavmo.appearance", JSON.stringify({ theme: "Dark" }));
+        }
+      } catch { /* The editor also works without saved preferences. */ }
+    }
+    const link = target.closest?.('a[href="#your-turn"]');
     if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
     e.preventDefault();
     P.armed = true;
@@ -188,21 +210,19 @@ function pen(key: string) {
 // frame can show the hero without these marks (a frame painted before a later
 // script ran used to swap the wordmark for its print and shift the hero):
 // - hold the name until its own lettering has loaded, 0.9 s at most, then let
-//   it fade in (hero.module.css); hold each band on its preview until its
-//   painting decodes;
-// - hide a decorative image that fails (a dropped connection), so the band
-//   keeps its preview and never shows a broken-image icon.
+//   it fade in (hero.module.css);
+// - hide a decorative image that fails (a dropped connection), so the page never shows a broken-image icon.
 function first() {
   const top = document.getElementById("top")!;
   try {
-    top.setAttribute("data-painting", "");
+    top.setAttribute("data-scripted", "");
     // Not when coming back to the page, or arriving at a section further down.
     const visit = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
     if (visit?.type !== "back_forward" && !location.hash) {
       top.setAttribute("data-name", "wait");
       const go = () => { top.setAttribute("data-name", "go"); };
       const late = setTimeout(go, 900);
-      Promise.all(["700 99px Syahi", "700 99px 'Syahi Solid'", "400 40px Syahi"].map(face => document.fonts.load(face)))
+      Promise.all(["700 99px Syahi", "700 99px 'Syahi Mark'", "400 40px 'Syahi Solid'"].map(face => document.fonts.load(face)))
         .then(() => { clearTimeout(late); go(); }, () => {});
     }
   } catch {}

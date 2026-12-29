@@ -14,7 +14,7 @@ export function ChoiceMenu({
   items: readonly { key: string; label: string; hint?: string }[];
   value: string;
   choose: (key: string) => void;
-  container: RefObject<HTMLDialogElement | null>;
+  container: RefObject<HTMLElement | null>;
   disabled?: boolean;
 }) {
   const selected = items.find((item) => item.key === value)?.label;

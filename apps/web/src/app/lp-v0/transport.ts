@@ -5,9 +5,9 @@ import { editLength } from "./recording";
 const threshold=1/3;
 const approach=200;
 
-// Plays the lamp's edit once, while a third of the card is on screen, then
+// Plays the seating change once, while a third of the card is on screen, then
 // holds the last frame. Scrolling away pauses it.
-export function useTransport(root:RefObject<HTMLElement|null>, prepared:boolean, live:boolean) {
+export function useTransport(root:RefObject<HTMLElement|null>, prepared:boolean, stopped:boolean) {
   const [mounted,setMounted]=useState(false);
   const ready=mounted && prepared;
   const onReady=useCallback(()=>setMounted(true),[]);
@@ -15,7 +15,7 @@ export function useTransport(root:RefObject<HTMLElement|null>, prepared:boolean,
   const [phase,setPhase]=useState<number|null>(null);
 
   useEffect(()=>{
-    if(!ready || live)return;
+    if(!ready || stopped)return;
     const node=root.current!;
     const media=matchMedia("(prefers-reduced-motion: reduce)");
     let frame=0;
@@ -40,7 +40,8 @@ export function useTransport(root:RefObject<HTMLElement|null>, prepared:boolean,
         stop();
         // A partially visible card keeps the exact same document and clock.
         // Prime it before entry, even when approaching from below.
-        if(!near || media.matches)setPhase(null);
+        if(media.matches)setPhase(editLength);
+        else if(!near)setPhase(null);
         else present();
       }else if(!frame){
         present();
@@ -65,8 +66,8 @@ export function useTransport(root:RefObject<HTMLElement|null>, prepared:boolean,
       node.removeEventListener("play-on-arrival",sync);
       window.removeEventListener("navigation-settled",sync);
     };
-  },[root,ready,live]);
+  },[root,ready,stopped]);
 
-  const resting=!ready || (!live && phase===null);
-  return {time:live || phase===null ? editLength : phase, ready,onReady,resting};
+  const resting=!ready || (!stopped && phase===null);
+  return {time:stopped || phase===null ? editLength : phase, ready,onReady,resting};
 }

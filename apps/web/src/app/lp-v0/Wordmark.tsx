@@ -7,7 +7,7 @@ export function Lettering({ solid = false, fill = "currentColor" }: { solid?: bo
       y="77"
       textLength="432"
       lengthAdjust="spacingAndGlyphs"
-      fontFamily={solid ? "Syahi Solid" : "Syahi"}
+      fontFamily={solid ? "Syahi Mark" : "Syahi"}
       fontWeight="700"
       fontSize="100"
       fill={fill}

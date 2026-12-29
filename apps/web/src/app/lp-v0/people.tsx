@@ -2,12 +2,12 @@ import type { CSSProperties, ReactNode } from "react";
 import { cursorInk, Face } from "@/cloud/Avatar";
 import styles from "./scene.module.css";
 
-// The desk's story has three writers. Each has one of the product's avatars,
+// The experiment has three writers. Each has one of the product's avatars,
 // which also decides the ink of their cursor.
 export const people = {
-  you: { name: "You", avatar: 4 },
-  mira: { name: "Mira", avatar: 2 },
-  sam: { name: "Sam", avatar: 3 },
+  you: { name: "Rishi", avatar: 4 },
+  parth: { name: "Parth", avatar: 2 },
+  ram: { name: "Ram", avatar: 3 },
 };
 export type Person = keyof typeof people;
 const ink = (who: Person) => ({ "--who": cursorInk(people[who].avatar) }) as CSSProperties;

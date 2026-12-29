@@ -30,7 +30,7 @@ test("trying a different writing surface never rewrites the editor or its prefer
   const cloud = (await start.getAttribute("href")) === "/docs";
   await start.click();
   if (cloud) await page.getByRole("link", { name: /Try the playground/ }).click();
-  await expect(page).toHaveURL(/\/playground$/);
+  await expect(page).toHaveURL(/\/playground(?:\?start=blank)?$/);
   await expect(page.locator(".app")).toHaveAttribute("data-theme", "Light");
   await expect(prose).toHaveText("Keep this draft.");
   await page.getByRole("button", { name: "Ask Ink", exact: true }).click();

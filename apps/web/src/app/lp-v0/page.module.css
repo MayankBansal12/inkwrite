@@ -1,5 +1,11 @@
 .page {
   --lift:0 2px 3px #52301c18, 0 9px 22px -8px #6d3f243a, 0 26px 52px -25px #51311f3d;
+  --measure:920px;
+  --card-paper:#fffdf9;
+  --panel-paper:#f6f2eb;
+  --demo-font:"DM Sans",sans-serif;
+  --horizon:#f8e6c4;
+  --midnight:#151939;
   --paper: #fbf6ea;
   --paper-2: #f4eddb;
   --body: #1d2033;
@@ -9,7 +15,7 @@
   --marigold: #f2a71b;
   --marigold-wash: #fdf1d4;
   /* Round 9 motion tokens */
-  --enter:cubic-bezier(.2,.7,.2,1);
+  --section-ease:cubic-bezier(.2,.7,.2,1);
   --ease-out:cubic-bezier(.23,1,.32,1);
   --spring:linear(0, .0505, .1672, .3109, .4568, .5904, .7048, .7974, .8692, .9223, .9599, .9851, 1.0009, 1.0098, 1.0141, 1.0152, 1.0144, 1.0126, 1.0105, 1.0082, 1.0062, 1.0045, 1.0031, 1.002, 1);
   min-height: 100svh;
@@ -25,4 +31,12 @@
 @media (prefers-reduced-motion:no-preference) {
   .page :global([data-gaze]) { transition:transform 320ms var(--ease-out); }
 }
-.page[data-look=dusk] {background:#100e20}
+.page[data-look=dusk] {
+  --horizon:#100e20;
+  --midnight:#100e20;
+  --card-paper:#eee6dc;
+  --panel-paper:#e1d8d0;
+  --muted:#55566a;
+  --lift:0 2px 4px #08081d38,0 20px 46px -20px #08081db3;
+  background:var(--midnight);
+}

@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { RestingPage } from "./RestingPage";
 // Each client island in its own chunk (Islands.tsx), each inside a Guard from
 // a module of its own (Guard.tsx), so a failed island chunk is caught outside it.
-import { Header, Hero, Player, Together, Rewind, AskInk, Ending, Ambient, Entrances } from "./Islands";
+import { Header, Hero, YourTurn, Player, Together, Rewind, AskInk, Ending, Ambient, Entrances } from "./Islands";
 import { Guard, InlineFonts } from "./Guard";
 import { firstScript, penScript } from "./pen";
 // The islands' styles, imported here too so they ship in the page's own
 // stylesheet: one render-blocking request instead of one per island chunk,
 // which on a slow connection each wait their turn for a socket.
+import "./writing.module.css";
 import "./header.module.css";
 import "./hero.module.css";
 import "./demo.module.css";
@@ -21,11 +22,13 @@ import "./rest.module.css";
 import moment from "./moment.module.css";
 import styles from "./page.module.css";
 
-const title = "inkwrite — an editor that makes you want to write";
-const description = "Write alone or together in real time, with sketches, maths and interactive diagrams. Rewind to any saved version, and ask Ink for a second opinion.";
-// Round 11. The preview image is opengraph-image.jpg and twitter-image.jpg
-// beside this page (Next's file convention, so the URL is absolute on the
-// deployed domain), composed by lp-v0/assets/share/share.cjs.
+import { Sketch } from "./Sketch";
+import { Plans } from "./Plans";
+import { Footer } from "./Footer";
+
+const title = "inkwrite";
+const description = "the best writing experience on the internet.";
+// Next serves the print edition artwork beside this page as the social preview.
 export const metadata: Metadata = {
   title,
   description,
@@ -33,10 +36,9 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title, description },
 };
 
-// Loads the inline DM Sans and Lora (InlineFonts), the last face declared for
-// each family. document.fonts.load("16px Lora") would also fetch the shared
+// Loads the inline DM Sans (InlineFonts). document.fonts.load("16px DM Sans") would also fetch the shared
 // font files that fonts.css declares under the same names.
-const loadFaces = 'var g={};document.fonts.forEach(function(f){if(f.family=="DM Sans"||f.family=="Lora")g[f.family]=f});for(var k in g)g[k].load().catch(function(){})';
+const loadFaces = 'var g={};document.fonts.forEach(function(f){if(f.family=="DM Sans")g[f.family]=f});for(var k in g)g[k].load().catch(function(){})';
 
 export default function LandingPage() {
   return (
@@ -66,43 +68,42 @@ export default function LandingPage() {
             frame lays out only the header and the hero, not the whole page that
             has streamed in by then; the rest parses straight after. Before that
             first frame it skips the wordmark's dissolve if this session has
-            seen it, and holds each band on its preview until its painting
-            decodes. And from here on it keeps every keystroke meant for the
+            seen it, and from here on keeps every keystroke meant for the
             draft until the editor takes over (pen.ts). */}
         <script dangerouslySetInnerHTML={{__html:penScript}} />
-        <section className={moment.moment} id="lamp" suppressHydrationWarning>
+        <section className={moment.moment} id="sketch">
+          <h2>draw as you write</h2>
+          <p>Type /draw to sketch a thought, then keep writing on the same page.</p>
+          <Guard find="#sketch-player"><Sketch /></Guard>
+        </section>
+        <section className={moment.moment} id="diagram" suppressHydrationWarning>
           <Guard find='[data-ambient="late"]'><Ambient band="late" /></Guard>
-          <h2>try moving the lamp</h2>
-          <p>The lamp sits behind the laptop. How much more light would reach the page if you moved it?</p>
-          <p>Type /drawing to sketch it, $$ for the maths, and /html for a diagram people can play with.</p>
-          <Guard find="#lamp-player"><Player><RestingPage /></Player></Guard>
+          <h2>make a diagram move</h2>
+          <p>Drag the slider to fill the hall. To reuse this model, type /html and paste its code.</p>
+          <Guard find="#diagram-player"><Player><RestingPage /></Player></Guard>
         </section>
         <section className={moment.moment} id="together" suppressHydrationWarning>
-          <Guard find='[data-ambient="pool"]'><Ambient band="pool" lampOn /></Guard>
+          <Guard find='[data-ambient="pool"]'><Ambient band="pool" /></Guard>
           <h2>write together</h2>
-          <p>Share a link and write on the same page at the same time. Everyone&apos;s cursor has their name on it.</p>
-          <p>You decide whether people can read, comment or edit. They&apos;ll need to sign in to open the link.</p>
+          <p>Ram joined by link. Choose what everyone with the link can do.</p>
           <Guard find="#together-player"><Together /></Guard>
         </section>
         <section className={moment.moment} id="rewind" suppressHydrationWarning>
-          <h2>rewind</h2>
-          <p>Mira cut a line this afternoon. You want it back.</p>
-          <p>Drag through the saved versions until you find it. Restoring brings that version back for everyone, and you can undo it.</p>
+          <h2>rewind a draft</h2>
+          <p>A rewrite lost the measurements. Parth’s 4:31 pm draft still has them.</p>
           <Guard find="#rewind-player"><Rewind /></Guard>
         </section>
         <section className={moment.moment} id="ask-ink" suppressHydrationWarning>
           <Guard find='[data-ambient="evening"]'><Ambient band="evening" /></Guard>
           <h2>ask ink</h2>
-          <p>Ink is your writing assistant. Ask it to shorten a paragraph, proofread a draft or turn a passage into a diagram.</p>
-          <p>It suggests edits right in your writing, and nothing changes until you accept. Take them one at a time or all at once.</p>
+          <p>Select a highlighted edit to review it. Would you keep “Maybe”?</p>
           <Guard find="#ask-ink-player"><AskInk /></Guard>
         </section>
+        <Plans />
+        <Guard find="#why"><Ending /></Guard>
+        <Guard find="#your-turn"><YourTurn /></Guard>
       </main>
-      <Guard find="#why, #your-turn, #top > footer"><Ending /></Guard>
-      {/* Once the page has loaded, fetch each band's painting (whichever the
-          media query chose) when it is about a screen away, decode it, then let
-          it fade in. Inline, so no script chunk can keep the paintings away. */}
-      <script dangerouslySetInnerHTML={{__html:'(function(){function go(){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;var s=e.target;io.unobserve(s);s.setAttribute("data-near","");var m=/url\\("?([^")]+)/.exec(getComputedStyle(s,"::before").backgroundImage),d=function(){s.setAttribute("data-painted","")};if(!m)return d();var i=new Image();i.src=m[1];i.decode().then(d,d)})},{rootMargin:"100% 0px"});document.querySelectorAll("#top section[id], #top > footer").forEach(function(s){io.observe(s)})}document.readyState=="complete"?go():addEventListener("load",go)})()'}} />
+      <Guard find="#top > footer"><Footer /></Guard>
     </div>
   );
 }

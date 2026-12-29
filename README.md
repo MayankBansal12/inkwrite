@@ -1,6 +1,6 @@
 # Inkwrite
 
-With cloud access configured, **Start writing** opens [Documents](http://localhost:3001/docs). Sign in to create a private document or open one someone shared with you. **Write on this device** opens the [local editor](http://localhost:3001/playground) and resumes your last local document. Local documents stay in this browser. Inkwrite doesn't upload them when you sign in.
+**Start writing** opens the [local editor](http://localhost:3001/playground) and resumes your last local document. With cloud access configured, **Sign in to share** opens [Documents](http://localhost:3001/docs). Sign in to create a private cloud document or open one someone shared with you. Local documents stay in this browser. Inkwrite doesn't upload them when you sign in.
 
 ## Run the editor
 

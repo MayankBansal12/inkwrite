@@ -1,16 +1,21 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, CheckCheck, ChevronDown, ChevronUp, RotateCcw, Undo2, X } from "lucide-react";
+import { ArrowUp, RotateCcw, Undo2, X } from "lucide-react";
+import { ReviewControls } from "@/editor/ReviewControls";
+import "@/editor/workspace.css";
+import "@/editor/conversation.css";
+import { useProductTheme } from "./useProductTheme";
 import { Ink } from "@/components/Ink";
-import { count, useArrival } from "./arrival";
-import styles from "./scene.module.css";
+import { useDemo, typing } from "./arrival";
+import { Playback } from "./Playback";
+import styles from "./product.module.css";
 
 // Two of Ink's suggestions, shown in the writing as the editor's own review shows
 // them (editor/Review.tsx). Each is applied or rejected by the visitor.
 const changes = [
-  { was: "So now the lamp is lower and off to the side, and the light falls", now: "The lamp is lower now, so the light falls" },
-  { was: "Maybe ", now: "" },
+  { was: "Due to the fact that", now: "Because" },
+  { was: "Maybe it", now: "It" },
 ];
 type Choice = "applied" | "rejected" | null;
 const undecided: Choice[] = [null, null];
@@ -20,92 +25,136 @@ function outcome([shorter, maybe]: Choice[]) {
   return maybe === "applied" ? "One change is in." : "Kept just as you wrote it.";
 }
 
+const request = "Can you tighten the conclusion?";
+const reply = "I shortened the opening and made the last sentence more direct.";
+const cues = [...typing(request, 250, 42), 1660, ...typing(reply, 2100, 21), 4750, 5200, 5600, 6550, 7500, 8420].sort((a,b) => a-b);
+
 export function AskInk() {
   const root = useRef<HTMLDivElement>(null);
-  const bar = useRef<HTMLDivElement>(null);
-  const [choices, setChoices] = useState(undecided);
-  const [past, setPast] = useState<Choice[][]>([]);
-  const [active, setActive] = useState(0);
-  // How many suggestions have appeared on the page.
-  const [shown, setShown] = useState(changes.length);
-  useArrival(root, {
-    prime() { setShown(0); },
-    play() { return count(changes.length, 650, 700, setShown); },
-    finish() { setShown(changes.length); },
+  const theme = useProductTheme();
+  const bar = useRef<HTMLElement>(null);
+  const [expanded,expand] = useState(false);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const [refined, setRefined] = useState(false);
+  const [mode,setMode] = useState<"Proposed" | "Original">("Proposed");
+  const [chat,setChat] = useState<boolean>();
+  const [review, setReview] = useState<{choices: Choice[]; past: Choice[][]; active: number}>();
+  const demo = useDemo(root, cues, 9400, 5200);
+  const clock = demo.state === "manual" ? 5200 : demo.time ?? 5200;
+  const shown = clock < 4750 ? 0 : 2;
+  const prompt = request.slice(0, Math.max(0, 1 + Math.floor((clock-250)/42)));
+  const response = reply.slice(0, Math.max(0, 1 + Math.floor((clock-2100)/21)));
+  // Taking over mid-playback keeps the visible decisions, including Undo.
+  const played = demo.time ?? 0;
+  const accepted: Choice[] = ["applied", null];
+  const complete: Choice[] = ["applied", "rejected"];
+  const {choices, past, active} = review ?? (
+    played < 6550 ? {choices:undecided, past:[], active:0}
+      : played < 8420 ? {choices:accepted, past:[undecided], active:1}
+      : {choices:complete, past:[undecided,accepted], active:-1}
+  );
+  const jump = (index:number) => setReview(current => {
+    const state = current ?? {choices,past,active};
+    const pending = changes.flatMap((_,i) => state.choices[i] ? [] : [i]);
+    return {...state,active:pending[index]};
   });
   const open = changes.flatMap((_, i) => choices[i] ? [] : [i]);
 
   function settle(next: Choice[]) {
-    setPast([...past, choices]);
-    setChoices(next);
-    setActive(next.indexOf(null));
+    setReview({choices:next, past:[...past, choices], active:next.indexOf(null)});
     // The button just pressed may be gone; keep the keyboard in the bar.
     bar.current?.focus({ preventScroll: true });
   }
-  const decide = (choice: Choice) => settle(choices.map((c, i) => i === active ? choice : c));
-  const rest = (choice: Choice) => settle(choices.map(c => c ?? choice));
-  function step(by: number) {
-    setActive(open[(open.indexOf(active) + by + open.length) % open.length]);
+  function finish(accept:boolean,index?:number) {
+    settle(choices.map((choice,i) => choice ?? (index===undefined || open[index]===i ? (accept ? "applied" : "rejected") : null)));
+    setMode("Proposed");
   }
   function undo() {
+    setRefined(false);
     const before = past[past.length - 1];
-    setPast(past.slice(0, -1));
-    setChoices(before);
-    setActive(before.indexOf(null));
+    setReview({choices:before, past:past.slice(0,-1), active:before.indexOf(null)});
+    setMode("Proposed");
     bar.current?.focus({ preventScroll: true });
+    return 0;
   }
 
+  function refine() {
+    setChat(true);
+    requestAnimationFrame(() => composer.current?.focus({preventScroll:true}));
+  }
+  function keepMaybe() {
+    setRefined(true);
+    setMode("Proposed");
+    setChat(undefined);
+    settle([choices[0],"rejected"]);
+  }
   function startOver() {
-    setChoices(undecided);
-    setPast([]);
-    setActive(0);
+    setRefined(false);
+    expand(false);
+    setReview({choices:undecided, past:[], active:0});
     bar.current?.focus({ preventScroll: true });
   }
 
   function change(i: number) {
     const { was, now } = changes[i];
-    if (choices[i] || i >= shown) return choices[i] === "applied" ? now : was;
-    return <span className={styles.change} data-current={active === i} onClick={() => setActive(i)}>
-      <del>{was}</del>{now && <> <ins>{now}</ins></>}
-    </span>;
+    if (choices[i]) return <span className={styles.kept}>{choices[i] === "applied" ? now : was}</span>;
+    if (i >= shown) return was;
+    const current = active===i ? " ai-current" : "";
+    return <button type="button" className={styles.change} aria-pressed={active===i} onClick={() => {
+      jump(open.indexOf(i)); expand(true); bar.current?.focus({preventScroll:true});
+    }}>
+      {mode==="Original" ? <span className={"ai-original"+current}>{was}</span> : <>
+        <span className={"ai-removed"+current}>{was}</span><span className={"ai-added"+current}>{now}</span>
+      </>}
+    </button>;
   }
 
   const { was, now } = changes[active] ?? changes[0];
-  const spoken = !open.length ? outcome(choices)
-    : `Change ${open.indexOf(active) + 1} of ${open.length}: ${now ? `replace "${was}" with "${now}"` : `remove "${was.trim()}"`}`;
-
-  return <div ref={root} id="ask-ink-player" suppressHydrationWarning className={`${styles.scene} ${styles.split} ${styles.review}`}>
-    <div className={styles.text}>
-      <p>{change(0)} on the page instead of the screen. {change(1)}I&apos;ll write every night.</p>
-      <p>Tomorrow, one page.</p>
+  return <div ref={root} id="ask-ink-player" suppressHydrationWarning className={styles.frame} data-theme={theme}>
+    <div className={styles.workspace} data-chat={chat} data-question={shown===0}>
+      <div className={styles.writer}>
+        <div className={styles.bar}>
+          <button type="button" className="cloud-button" onClick={() => setChat(chat===undefined ? matchMedia("(max-width:900px)").matches : !chat)}><Ink size={18}/>Ask Ink</button>
+          <span>Sound check</span>
+        </div>
+        <div className="review-slot">
+          {shown>0 && (open.length ? <ReviewControls bar={bar} active={{text:was,replacement:now}} busy={false}
+            index={open.indexOf(active)} count={open.length} firstDraft={false} mode={mode} setMode={setMode}
+            expanded={expanded || (demo.state==="playing" && clock>=5600)} expand={expand} jump={jump} finish={finish}
+            refine={refine} undoDecision={past.length ? undo : undefined}/> :
+            <section className={styles.result} tabIndex={-1} ref={bar}>
+              <output>{outcome(choices)}</output>
+              <button type="button" className="cloud-button" onClick={undo}><Undo2 size={15}/>Undo</button>
+              <button type="button" className="cloud-button" onClick={startOver}><RotateCcw size={15}/>Start over</button>
+            </section>)}
+        </div>
+        <article className={`prose ${styles.draft}`}>
+          <h3>Sound check</h3>
+          <p>In the empty hall, a clap lingered for 2.4 seconds. With a full house, it lasted 1.2 seconds.</p>
+          <p>{change(0)} the hall was full, the echo faded faster. {change(1)} was the winter coats.</p>
+        </article>
+      </div>
+      <aside className="desk-chat" aria-label="Ink conversation">
+        <header><Ink size={20}/>Ink <span>Guided demo</span>
+          <button type="button" className="bare-icon" aria-label="Close Ink" onClick={() => setChat(false)}><X size={17}/></button>
+        </header>
+        <div className="chat-thread">
+          <div className="chat-turn">
+            {prompt && <div className="question">{prompt}</div>}
+            {clock>=1660 && <div className="reply">
+              <Ink size={20}/><div className="suggestion-summary">{refined ? "I kept “Maybe” in the last sentence." : response || "•••"}</div>
+              {shown===2 && <span className="suggestion-label">{open.length ? "Suggested changes · "+open.length+(open.length===1 ? " change" : " changes") : "Review complete"}</span>}
+            </div>}
+          </div>
+        </div>
+        {shown===2 && !choices[1] && <div className="chat-compose">
+          <textarea ref={composer} rows={1} aria-label="Sample follow-up" readOnly value="Keep the uncertainty."
+            onKeyDown={e=>{if(e.key==="Enter") { e.preventDefault(); keepMaybe(); }}}/>
+          <div><small>Try this reply</small><button type="button" className="send" aria-label="Send sample reply" onClick={keepMaybe}><ArrowUp size={18}/></button></div>
+        </div>}
+        <button type="button" className={styles.back} onClick={() => setChat(false)}>Back to document</button>
+      </aside>
     </div>
-    <div className={styles.panel}>
-      <div className={styles.asked}>you</div>
-      <p>Can you make this shorter?</p>
-      <div className={styles.asked} data-ink><Ink size={17}/>Ink</div>
-      <p>I found two places to trim. The second is only one word, so see if you miss it.</p>
-    </div>
-    <p className={styles.spoken} role="status">{spoken}</p>
-    <div ref={bar} className={styles.decide} role="group" aria-label="Review suggestions" tabIndex={-1}>
-      {open.length > 0 ? <>
-        {open.length > 1 && <>
-          <button type="button" aria-label="Previous change" onClick={() => step(-1)}><ChevronUp size={17}/></button>
-          <span>{open.indexOf(active) + 1} / {open.length}</span>
-          <button type="button" aria-label="Next change" onClick={() => step(1)}><ChevronDown size={17}/></button>
-          <i/>
-        </>}
-        <button type="button" className={styles.no} onClick={() => decide("rejected")}><X size={16}/>Reject</button>
-        <button type="button" className={styles.yes} onClick={() => decide("applied")}><Check size={16}/>Apply</button>
-        <i/>
-        {open.length > 1 ? <>
-          <button type="button" className={styles.drop} onClick={() => rest("rejected")}>Discard all</button>
-          <button type="button" className={styles.all} onClick={() => rest("applied")}><CheckCheck size={16}/>Accept all</button>
-        </> : <button type="button" className={styles.undo} onClick={undo}><Undo2 size={15}/>Undo</button>}
-      </> : <>
-        <span className={styles.outcome} aria-hidden="true">{outcome(choices)}</span>
-        <button type="button" className={styles.undo} onClick={undo}><Undo2 size={15}/>Undo</button>
-        <button type="button" onClick={startOver}><RotateCcw size={15}/>Start over</button>
-      </>}
-    </div>
+    <Playback demo={demo} name="Ask Ink"/>
   </div>;
 }

@@ -6,6 +6,7 @@ export type Pen = {
   head: number;
   held: string[];
   armed: boolean;
+  openDraft?: boolean;
   live: boolean;
   composing: boolean;
   /** A way to start (starters.ts) chosen, or restored, before the editor is in charge. */

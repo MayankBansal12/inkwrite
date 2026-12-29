@@ -2,13 +2,17 @@ import { CodeXml, Copy, Check, CornerDownLeft } from "lucide-react";
 import { growthWidget } from "../sample";
 import { Node } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useCallback, useEffect, useRef, useState } from "react";
 import { embedDocument, MAX_EMBED_HEIGHT } from "../render";
 import { editSelectedNode, exitAfter, setBlockAttrs, useDebounced, useEditRequest, useSourceBackup } from "./shared";
+
+// A host can add playback to a preview without modifying the saved source.
+export const EmbedPreview = createContext((html: string) => html);
 
 // Runs the block's HTML in a sandboxed iframe: scripts run, but it cannot
 // reach the editor, the page or its storage. It reports its own height.
 export function Embed({ html }: { html: string }) {
+  const preview = useContext(EmbedPreview);
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(120);
   useEffect(() => {
@@ -20,7 +24,7 @@ export function Embed({ html }: { html: string }) {
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
-  return <iframe ref={frame} data-example={html===growthWidget?"growth":undefined} title="HTML block" sandbox="allow-scripts" srcDoc={embedDocument(html)} style={{ height }} />;
+  return <iframe ref={frame} data-example={html===growthWidget?"growth":undefined} title="HTML block" sandbox="allow-scripts" srcDoc={embedDocument(preview(html))} style={{ height }} />;
 }
 
 const STARTER = `<div style="font: 15px system-ui; padding: 12px">
@@ -87,11 +91,11 @@ function HtmlView({ node, editor, getPos, deleteNode, selected }: NodeViewProps)
           <div className="source-tools">
             <CodeXml size={16}/><span>HTML</span>
             <small>{error ? "Select the code to copy" : "Live preview"}</small>
-            <button title="Copy HTML" onClick={async()=>{
+            <button type="button" title="Copy HTML" onClick={async()=>{
               try {await navigator.clipboard.writeText(draft); copy(true); setTimeout(()=>copy(false),1600);}
               catch {fail(true);}
             }}>{copied?<Check size={15}/>:<Copy size={15}/>}</button>
-            <button title="Back to writing" onClick={()=>finish(true)}><CornerDownLeft size={16}/></button>
+            <button type="button" title="Back to writing" onClick={()=>finish(true)}><CornerDownLeft size={16}/></button>
           </div>
           <textarea
             autoFocus

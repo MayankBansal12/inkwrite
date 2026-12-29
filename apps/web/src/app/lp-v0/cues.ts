@@ -1,10 +1,7 @@
 // Where each part of the demo film starts, and the line shown beside it.
 export const chapters: { at: number; label: string; caption: string }[] = [
-  { at: 0, label: "write", caption: "Start with a line or two." },
-  { at: 4.1, label: "sketch", caption: "Type /draw and sketch on the page." },
-  { at: 10.3, label: "maths", caption: "Type $$ for an equation." },
-  { at: 14.47, label: "diagram", caption: "Add an interactive diagram with /html." },
-  { at: 20.63, label: "together", caption: "Share a link and write on the same page." },
-  { at: 33.27, label: "rewind", caption: "Mira cut a line. Drag back and restore it." },
-  { at: 44.93, label: "ask ink", caption: "Ask Ink for an edit. Take only what you like." },
+  { at: 5, label: "write", caption: "Start with a line or two." },
+  { at: 6.54, label: "sketch", caption: "Type /draw and sketch on the page." },
+  { at: 10.27, label: "maths", caption: "Type $$ for an equation." },
+  { at: 12.87, label: "diagram", caption: "Type /html, then paste your code." },
 ];

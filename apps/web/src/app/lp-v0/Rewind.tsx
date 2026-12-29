@@ -1,109 +1,208 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Rewind as RewindIcon, SkipForward } from "lucide-react";
-import { count, useArrival } from "./arrival";
-import { people, Portrait, type Person } from "./people";
-import styles from "./scene.module.css";
+import dynamic from "next/dynamic";
+import type { JSONContent } from "@tiptap/react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { Check, History, RotateCcw, X } from "lucide-react";
+import { diffLines } from "diff";
+import { ChoiceMenu } from "@/cloud/ChoiceMenu";
+import { cursorInk } from "@/cloud/Avatar";
+import { Rewind as Timeline } from "@/editor/Rewind";
+import "@/cloud/cloud.css";
+import "@/cloud/versions.css";
+import "@/cloud/share.css";
+import { useProductTheme } from "./useProductTheme";
+import { useDemo } from "./arrival";
+import { Playback } from "./Playback";
+import { people, type Person } from "./people";
+import scene from "./scene.module.css";
+import styles from "./product.module.css";
+
+const WritingPage = dynamic(() => import("./WritingPage"), { ssr:false });
+const noop = () => {};
+function documentFor({page}:Version):JSONContent {
+  return {type:"doc",content:["Sound check",...page].map((text,i) => ({
+    type:i ? "paragraph" : "heading",attrs:i ? {} : {level:3},content:[{type:"text",text}],
+  }))};
+}
 
 // The afternoon's saved versions of the document above it. The page follows the
 // timeline, as in the product (editor/Rewind.tsx): one stop per saved version,
 // and nothing changes until a version is restored.
-const lost = "I give up after a line or two.";
-const lamp = "The lamp sits behind the laptop.";
-type Version = { time: string; who: Person; edits: number; page: string[] };
+const opening = "In the empty hall, a clap lingered for 2.4 seconds.";
+const detail = "With a full house, it lasted 1.2 seconds.";
+type Version = { id?: number; restoredFrom?: string; time: string; who: Person; edits: number; page: string[] };
 const afternoon: Version[] = [
-  { time: "4:12 pm", who: "you", edits: 5, page: [lamp] },
-  { time: "4:14 pm", who: "you", edits: 14, page: [`${lamp} ${lost}`] },
-  { time: "4:20 pm", who: "you", edits: 3, page: [`${lamp} ${lost}`, "Maybe a brighter bulb?"] },
-  { time: "4:31 pm", who: "mira", edits: 24, page: [`${lamp} ${lost}`, "Move it to the left of the laptop."] },
-  { time: "4:33 pm", who: "mira", edits: 6, page: [lamp, "Move it to the left of the laptop."] },
-  { time: "4:36 pm", who: "sam", edits: 15, page: [lamp, "Move it to the left of the laptop.", "Lower it over the notebook."] },
-  { time: "4:41 pm", who: "you", edits: 4, page: [lamp, "Move it to the left of the laptop.", "Lower it over the notebook. No more glare."] },
+  { time: "4:12 pm", who: "you", edits: 5, page: ["We tested the hall."] },
+  { time: "4:14 pm", who: "you", edits: 14, page: ["We clapped once on stage."] },
+  { time: "4:20 pm", who: "you", edits: 3, page: ["We clapped once on stage.", "The echo lasted 2.4 seconds."] },
+  { time: "4:31 pm", who: "parth", edits: 24, page: [opening, detail] },
+  { time: "4:33 pm", who: "ram", edits: 6, page: ["The echo faded faster with an audience."] },
+  { time: "4:36 pm", who: "ram", edits: 15, page: ["The audience changed the acoustics."] },
+  { time: "4:41 pm", who: "you", edits: 4, page: ["The audience changed the acoustics.", "The echo faded faster."] },
 ];
-// Where the timeline rests: the last version that still has the line.
+// Parth's original opening, before the rewrite.
 const found = 3;
+const cues = [780, 1480, 2100, 2650, 3650, 4900];
 
-// Levels joined at their midpoints, so each peak sits on a version.
-function wave(values: number[]) {
-  const dx = 1000 / (values.length - 1), max = Math.max(...values);
-  const at = (n: number) => 21 * (n / max) ** .8;
-  const half = (sign: number) => values.slice(1).reduce((path, value, i) => {
-    const mid = dx * (i + .5);
-    return `${path} C${mid} ${sign * at(values[i])} ${mid} ${sign * at(value)} ${dx * (i + 1)} ${sign * at(value)}`;
-  }, `M0 0 V${sign * at(values[0])}`) + " V0 Z";
-  return half(-1) + half(1);
+function restoredVersion({page, who, time}: Version, id:number): Version {
+  const restoredFrom = time === "Just now" ? "an earlier draft" : people[who].name + "’s " + time + " draft";
+  return { id, time:"Just now", who:"you", edits:8, page, restoredFrom };
 }
 
 export function Rewind() {
   const root = useRef<HTMLDivElement>(null);
-  const slider = useRef<HTMLInputElement>(null);
-  const [versions, setVersions] = useState(afternoon);
-  const [index, setIndex] = useState(found);
-  // What each restore came from, for its undo.
-  const [before, setBefore] = useState<{ versions: Version[]; index: number }[]>([]);
+  const theme = useProductTheme();
+  const demo = useDemo(root, cues, 5300, 2100);
+  const clock = demo.time ?? 3000;
+  const [edited, setVersions] = useState<Version[]>();
+  const [picked, setIndex] = useState<number>();
+  const [localDraft, setLocalDraft] = useState<JSONContent>();
+  const restored = clock >= 4900;
+  const versions = edited ?? (restored ? [...afternoon, restoredVersion(afternoon[found],afternoon.length)] : afternoon);
   const last = versions.length - 1;
-  // No finish: whatever version is showing when someone reaches in is theirs.
-  useArrival(root, {
-    prime() { setIndex(last); },
-    play() { return count(last - found, 420, 900, n => setIndex(last - n)); },
-  });
-  const { time, who, page } = versions[index];
-  const at = (i: number) => `${(100 * i) / last}%`;
+  const index = picked ?? (clock < 780 || restored ? last : clock < 1480 ? last-1 : clock < 2650 ? last-2 : found);
+  const { who, page } = versions[index];
 
+  const [compare, setCompare] = useState("");
+  const [show, setShow] = useState(false);
+  const [confirm, setConfirm] = useState<boolean>();
+  const [hidden, setClosed] = useState<boolean>();
+  const closed = hidden ?? restored;
+  const comparing = compare === "" ? index-1 : Number(compare);
+  const changed = show && comparing >= 0;
+  const newest = [...versions].reverse();
+  const moments = newest.map(({time, who, edits}) => ({
+    label:time, author:people[who].name, steps:edits,
+  }));
+  const tint = (person: Person) => ({ "--writer":cursorInk(people[person].avatar) }) as CSSProperties;
+  const earlier = versions[Math.max(0,Math.min(index,comparing))];
+  const later = versions[Math.max(index,comparing)];
+  const matches = page.join("\n")===versions[last].page.join("\n");
+
+  // Keep selection inside the version list without scrolling the outer page.
+  useLayoutEffect(() => {
+    const item = root.current?.querySelector<HTMLElement>("nav [aria-pressed=true]");
+    const list = item?.parentElement;
+    if (!list || !item) return;
+    const center = () => {
+      const box = item.getBoundingClientRect();
+      const bounds = list.getBoundingClientRect();
+      // Leave the list still if the selected row is already fully visible.
+      if (box.top < bounds.top) list.scrollTop += box.top - bounds.top - 10;
+      if (box.bottom > bounds.bottom) list.scrollTop += box.bottom - bounds.bottom + 10;
+      list.scrollLeft += box.left - bounds.left + (box.width - bounds.width)/2;
+    };
+    center();
+    const observer = new ResizeObserver(center);
+    observer.observe(list);
+    observer.observe(item);
+    return () => observer.disconnect();
+  }, [index,closed]);
+
+  useLayoutEffect(() => {
+    if (confirm) root.current?.querySelector("footer")?.scrollIntoView({block:"nearest"});
+  }, [confirm]);
+
+  function choose(i:number) {
+    setIndex(i);
+    setCompare("");
+    setShow(false);
+    setConfirm(false);
+  }
   function restore() {
-    setVersions([...versions, { time: "Just now", who: "you", edits: 8, page }]);
-    setBefore([...before, { versions, index }]);
-    setIndex(versions.length);
+    setVersions([...versions, restoredVersion(versions[index],versions.length)]);
+    choose(versions.length);
+    setLocalDraft(undefined);
+    setClosed(true);
   }
-  function undo() {
-    const previous = before[before.length - 1];
-    setVersions(previous.versions);
-    setIndex(previous.index);
-    setBefore(before.slice(0, -1));
+  function resetDemo() {
+    setVersions(undefined);
+    setIndex(undefined);
+    setCompare("");
+    setShow(false);
+    setConfirm(undefined);
+    setClosed(undefined);
+    demo.reset();
   }
-  function step(to: number) {
-    // The button is about to disable itself; keep the keyboard on the timeline.
-    if (to === 0 || to === last) slider.current?.focus({ preventScroll: true });
-    setIndex(to);
+  function reopen() {
+    // Preserve further edits as a new demo version before reopening history.
+    if (localDraft) {
+      const lines = localDraft.content?.slice(1).map(node => node.content?.map(child => child.text).join("") ?? "");
+      if(lines && lines.join("\n")!==versions[last].page.join("\n")) {
+        setVersions([...versions,{id:versions.length, time:"Just now", who:"you", edits:1, page:lines}]);
+        choose(versions.length);
+      }
+    }
+    setClosed(false);
   }
-  const justRestored = before.length > 0 && index === last;
-
-  return <div ref={root} id="rewind-player" suppressHydrationWarning className={`${styles.scene} ${styles.history}`}>
-    <div className={styles.rewind} role="group" aria-label="Rewind">
-      <div className={styles.controls}>
-        <strong><RewindIcon size={16}/>Rewind</strong>
-        <span className={styles.when}><Portrait who={who} size={20}/>{people[who].name} · {time}</span>
-        <span className={styles.steps}>
-          <button type="button" aria-label="Older version" disabled={!index} onClick={() => step(index - 1)}><ChevronLeft size={18}/></button>
-          <span>{index + 1} / {last + 1}</span>
-          <button type="button" aria-label="Newer version" disabled={index === last} onClick={() => step(index + 1)}><ChevronRight size={18}/></button>
-          <button type="button" disabled={index === last} onClick={() => step(last)}><SkipForward size={14}/>Latest</button>
-        </span>
+  const draft = (lines:string[]) => <article className={styles.draft}>
+    <h3>Sound check</h3>
+    {lines.map(line => <p key={line}>{line}</p>)}
+  </article>;
+  return <div ref={root} id="rewind-player" suppressHydrationWarning className={styles.frame} data-theme={theme}>
+    {closed ? <div className={styles.closed}>
+      <div className={styles.returned}>
+        {versions[last].restoredFrom && <output><Check size={17}/>Restored {versions[last].restoredFrom}.</output>}
+        <button type="button" className="cloud-button" onClick={reopen}><History size={16}/>Version history</button>
       </div>
-      <div className={styles.track}>
-        <div className={styles.scale} aria-hidden="true">
-          <svg viewBox="0 -24 1000 48" preserveAspectRatio="none"><path d={wave(versions.map(v => v.edits))}/></svg>
-          {versions.map((v, i) => <i key={i} style={{ left: at(i) }}/>)}
-          <div className={styles.needle} style={{ left: at(index) }}/>
-        </div>
-        <input ref={slider} type="range" min={0} max={last} step={1} value={index} aria-label="Rewind through saved versions"
-          aria-valuetext={`Version ${index + 1} of ${last + 1}, ${time}, ${people[who].name}`}
-          onChange={event => setIndex(event.currentTarget.valueAsNumber)}/>
+      <WritingPage doc={localDraft ?? documentFor(versions[last])} live interactive ready={noop} save={setLocalDraft}/>
+    </div> : <section className={`cloud-history ${styles.history}`} aria-label="Version history">
+      <header>
+        <History size={19}/><h2>Version history</h2>
+        <button type="button" aria-label="Close version history" onClick={() => { choose(last); setClosed(true); }}><X size={18}/></button>
+      </header>
+      <Timeline moments={moments} index={last-index} choose={i => choose(last-i)} onDrag={() => {}}/>
+      <div className="versions-layout">
+        <nav aria-label="Saved versions">
+          {newest.map(({id,time,who},i) => <button type="button" key={id ?? time} className="cloud-version" aria-pressed={index===last-i}
+            style={tint(who)} onClick={() => choose(last-i)}>
+            <strong>{time === "Just now" ? time : "Dec 27, "+time}</strong>
+            <span><i/>{people[who].name}{who==="you" && " (you)"}{i===0 && <small>Current</small>}</span>
+          </button>)}
+        </nav>
+        <section className="versions-review" aria-label="Version preview">
+          <div className="versions-controls">
+            <div className="versions-tools">
+              <strong>{people[who].name}</strong>
+              {/* biome-ignore lint/a11y/noLabelWithoutControl: ChoiceMenu renders the labelled trigger button. */}
+              <label>Compare with
+                <ChoiceMenu label="Compare with" container={root} value={compare}
+                  choose={key => { setCompare(key); setShow(true); }}
+                  items={[{key:"",label:"Previous version"}, ...newest.flatMap((v,i) =>
+                    index===last-i || index-1===last-i ? [] : [{
+                      key:String(last-i),label:i===0 ? "Current version" : v.time+" · "+people[v.who].name,
+                    }])]}/>
+              </label>
+            </div>
+            {comparing>=0 && <div className="versions-legend">
+              <button type="button" onClick={() => setShow(!show)}>{show ? "View selected version" : "Show changes"}</button>
+              {changed && <span style={tint(later.who)}><i/>{people[later.who].name}</span>}
+            </div>}
+          </div>
+          {changed ? <div className="versions-paper" style={tint(later.who)}>
+            {earlier.page.join("\n")===later.page.join("\n") && <p>No net changes.</p>}
+            {diffLines(earlier.page.join("\n"),later.page.join("\n")).map(({added,removed,value}) =>
+              added ? <ins key={value}>{value}</ins> : removed ? <del key={value}>{value}</del> : value)}
+          </div> : <div key={index} className="versions-page">{draft(page)}</div>}
+          <footer>
+            {(confirm ?? clock===3650) && !matches ? <>
+              <span>Replace the document for everyone? The current version stays in history.</span>
+              <button type="button" className="cloud-button" onClick={() => setConfirm(false)}>Cancel</button>
+              <button type="button" className="cloud-primary" onClick={restore}>Restore for everyone</button>
+            </> : <>
+              <span>{changed ? <><u>Added</u> · <s>Removed</s> · Oldest to newest</> : "Selected version"}</span>
+              {index!==last && matches && <span>Matches the current document</span>}
+              {!matches && <button type="button" className="cloud-primary" onClick={() => setConfirm(true)}>
+                <RotateCcw size={15}/>Restore this version
+              </button>}
+            </>}
+          </footer>
+        </section>
       </div>
-    </div>
-    <div className={styles.text}>
-      {page.map((text, i) => {
-        const [before, after] = text.split(lost);
-        return <p key={i}>{before}{after !== undefined && <><u>{lost}</u>{after}</>}</p>;
-      })}
-    </div>
-    <div className={styles.foot}>
-      <span role="status">{justRestored ? "Restored. Every other version is still here."
-        : index === last ? "The page as it is now." : "An earlier version."}</span>
-      {justRestored
-        ? <button type="button" className={styles.outline} onClick={undo}>Undo restore</button>
-        : <button type="button" className={styles.outline} disabled={index === last} onClick={restore}>Restore this version</button>}
-    </div>
+    </section>}
+    {closed && demo.state === "manual" && !localDraft ?
+      <button type="button" className={scene.transport} onClick={resetDemo}><RotateCcw size={14}/>reset demo</button> :
+      <Playback demo={demo} name="Rewind"/>}
   </div>;
 }

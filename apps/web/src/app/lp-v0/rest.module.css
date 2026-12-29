@@ -1,39 +1,13 @@
-/* The finished lamp page as static HTML, on the same grid as the editor's
-   (player.module.css), so the handoff moves nothing. */
-.page {
-  padding:var(--top) var(--pad) 0 var(--indent);
-  font:18px/29px Lora,serif;
-}
-.page h3 { margin:0; font:600 22px/29px Lora,serif; letter-spacing:-.02em; }
-.page p { margin:12px 0 0; }
-.page h3 + p { min-height:58px; }
-.sketch { height:var(--sketch-h); margin-top:18px; }
-.sketch svg { width:100%; height:100%; display:block; margin:auto; }
-.formula { margin-top:12px; min-height:84px; padding-block:8px; display:grid; align-items:center; font-size:21px; }
-.formula :global(.katex-display) { margin:0; }
-[aria-hidden=true] > .page { visibility:hidden; pointer-events:none; }
-/* Keeps the model under the sandbox when Chrome culls an offscreen iframe. */
-[aria-hidden=true] > .page .model { visibility:visible; clip-path:inset(1px round 12px); }
-.model { margin:20px 0 0 var(--model-inset,0px); height:var(--lamp-h); padding-top:20px; background:#1d2033; border-radius:12px; font:13px/20px var(--mono); color:#c7c5c2; }
-.lamp svg { display:block; width:90%; height:auto; max-height:260px; margin:auto; }
-.meter { margin:12px 6% 0; padding-top:16px; height:82px; border-top:1px solid #50526a; display:flex; gap:18px; align-items:center; }
-.meter i { flex:1; position:relative; height:3px; background:var(--marigold); }
-.meter i::after { content:""; position:absolute; right:0; top:50%; transform:translateY(-50%); width:18px; height:18px; background:#ffd77a; border-radius:50%; box-shadow:0 0 16px #f2a71b66; }
-.meter span { font-size:14px; text-align:right; }
-.meter small { display:block; font:12px/18px var(--mono); }
-.meter strong { color:#ffd77a; font:38px/44px var(--mono); }
-@media(min-width:960px) {
-  .page {
-    display:grid;
-    grid-template-columns:minmax(0,5fr) minmax(0,7fr);
-    grid-auto-rows:max-content;
-    column-gap:32px;
-  }
-  .page > * { grid-column:1; }
-  .page > .model { grid-column:2; grid-row:1/7; margin-top:0; }
-}
-@media(max-width:532px) {
-  .meter { display:grid; grid-template-columns:1fr auto; height:114px; gap:0; padding-top:12px; }
-  .meter i { grid-area:2/1/3/3; }
-  .meter strong { font-size:32px; }
+.page { padding:var(--top) var(--pad) 0 var(--indent); font:18px/29px var(--demo-font); }
+.page h3 { margin:0; font:600 22px/29px var(--demo-font); letter-spacing:-.02em; }
+.page p { margin:12px 0 20px; }
+.model { background:#201e35; color:#f9eedd; border-radius:12px; overflow:hidden; padding-bottom:12px; }
+.model svg { display:block; width:min(100%,620px); margin:auto; }
+.meter { display:flex; align-items:center; gap:24px; margin:10px 6% 0; padding-top:12px; border-top:1px solid #ffffff29; font:14px/24px "IBM Plex Mono",monospace; }
+.meter span:last-child { text-align:right; color:#ffd28e; }
+.meter i { flex:1; height:6px; background:#ececec; border-radius:6px; }
+.meter i::before { content:""; display:block; width:16px; height:16px; border-radius:50%; background:#ffb363; margin-top:-5px; }
+@media(max-width:550px) {
+  .meter { display:grid; grid-template-columns:1fr 1fr; gap:20px; padding-bottom:18px; }
+  .meter i { grid-area:2 / 1 / 3 / 3; }
 }

@@ -359,6 +359,9 @@ ul[data-type="taskList"] input { width: 15px; height: 15px; accent-color: var(--
   height:100%;
   color:var(--muted);
   font-size:14px;
+  background:var(--bg);
+}
+.opening-document > span, .opening-document[role=alert] {
   animation:reveal-opening .2s .4s both;
 }
 .opening-document button { margin-top:8px; background:none; border:none; color:var(--accent); text-decoration:underline; }
@@ -465,7 +468,7 @@ ul[data-type="taskList"] input { width: 15px; height: 15px; accent-color: var(--
   .app .bubble:not(.docked) .primary-tools button { min-width:0; padding-inline:clamp(4px,1.8vw,7px); }
 }
 
-.starting-page { display:flex; align-items:center; justify-content:space-between; width:100%; padding:12px; }
+.starting-page { display:flex; height:100%; background:var(--bg); align-items:flex-start; justify-content:space-between; width:100%; padding:12px; }
 .starting-page span,.starting-page i { height:44px; border-radius:var(--tray); background-color:var(--faint); }
 .starting-page span { background-size:25px; background-position:12px center; width:min(42vw,335px); }
 .starting-page i:first-of-type { position:absolute; left:12px; top:40%; width:46px; height:176px; }

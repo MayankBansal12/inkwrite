@@ -12,9 +12,10 @@ import styles from "./hero.module.css";
 function Plane() {
   const plane = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const page = document.getElementById("top")!;
+    const page = document.getElementById("top");
+    if (!page) return;
     let timer: number;
-    function sync() {
+    const sync = () => {
       window.clearTimeout(timer);
       page.dataset.look = edition();
       const now = new Date();
@@ -33,15 +34,17 @@ function Plane() {
   }, []);
 
   function fly() {
-    const page = document.getElementById("top")!;
+    const page = document.getElementById("top");
+    if (!page) return;
     const url = new URL(location.href);
     const next = edition() === "press" ? "dusk" : "press";
     url.searchParams.set("look", next);
     window.history.replaceState(null, "", url);
     const change = () => { page.dataset.look = edition(); };
     if (!motionAllowed()) return change();
-    const button = plane.current!;
-    const paper = button.querySelector("svg")!;
+    const button = plane.current;
+    const paper = button?.querySelector("svg");
+    if (!button || !paper) return change();
     for (const flight of paper.getAnimations()) flight.cancel();
     paper.animate([
       { transform: "none" },
@@ -68,7 +71,7 @@ function Plane() {
   }
 
   return (
-    <button ref={plane} type="button" className={styles.plane} aria-label="Switch between day and night" onClick={fly}>
+    <button ref={plane} type="button" className={styles.plane} onClick={fly}>
     <span><svg viewBox="0 0 105 66" aria-hidden="true">
       <path fill="#f9ebd7" d="m2 22 101-20-45 61-17-24Z"/>
       <path fill="#b0a9bd" d="m41 39-4 18 66-55Z"/>
@@ -77,7 +80,13 @@ function Plane() {
       <path fill="#fff9e5" d="m48 42 55-40-45 61Z"/>
       <path fill="#e3d7cd" d="m48 42 55-40-63 50Z"/>
       <path fill="none" d="M4 22 102 2 59 62M49 42 101 3" stroke="#fffef4" strokeWidth="1.6"/>
-    </svg></span>
+    </svg>
+    </span>
+    <span className={styles.mode}>
+      Switch to{" "}
+      <span className={styles.night}>night mode</span>
+      <span className={styles.day}>day mode</span>
+    </span>
     </button>
   );
 }
@@ -89,9 +98,8 @@ export function Hero() {
       <div className={styles.intro}>
       {/* The same letters, solid, lie over the lettering and fade as the ink dries (hero.module.css). */}
       <h1 id="name"><Wordmark /><svg className={styles.wet} viewBox={markBox} aria-hidden="true"><path d={wet} /></svg></h1>
-      <p>an editor that makes you want to write</p>
-      <p className={styles.detail}>write alone or together, with sketches, maths and interactive diagrams.</p>
-      <a className={styles.start} href={process.env.NEXT_PUBLIC_CLOUD_ENABLED === "true" ? "/docs" : "/playground"}>
+      <p>an editor for explaining your ideas <br/>and expressing your thoughts</p>
+      <a className={styles.start} href="/playground?start=blank">
         start writing <span><Arrow /></span>
       </a>
       </div>

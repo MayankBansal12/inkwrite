@@ -23,19 +23,6 @@ export function ambientAllowed() {
   return composited;
 }
 
-const cache = new Map<string, Promise<void>>();
-/** Resolve once every image is fetched and decoded, so a layer never pops in half-drawn. */
-export function decodeAll(urls: string[]) {
-  return Promise.all(urls.map(url => {
-    if (!cache.has(url)) {
-      const image = new Image();
-      image.src = url;
-      cache.set(url, image.decode());
-    }
-    return cache.get(url)!;
-  }));
-}
-
 /** Toggle data-awake while the element is on screen, so its loops pause off screen. */
 export function wakeWhileVisible(node: Element, target: Element = node, margin = "0px") {
   const observer = new IntersectionObserver(([entry]) => {

@@ -115,6 +115,9 @@ importers:
       '@shikijs/themes':
         specifier: 3.20.0
         version: 3.20.0
+      '@sketchicon/hugeicons':
+        specifier: 0.3.0
+        version: 0.3.0
       '@tanstack/react-form':
         specifier: ^1.12.3
         version: 1.27.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -280,6 +283,9 @@ importers:
       shiki:
         specifier: ^3.20.0
         version: 3.20.0
+      sketchicon:
+        specifier: 0.3.0
+        version: 0.3.0(react@19.3.1)
       sonner:
         specifier: ^2.0.5
         version: 2.0.7(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2582,6 +2588,14 @@ packages:
   '@sindresorhus/fnv1a@3.1.0':
     resolution: {integrity: sha512-KV321z5m/0nuAg83W1dPLy85HpHDk7Sdi4fJbwvacWsEhAh+rZUW4ZfGcXmUIvjZg4ss2bcwNlRhJ7GBEUG08w==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
+
+  '@sketchicon/core@0.3.0':
+    resolution: {integrity: sha512-w61oCMD7HUIqkmKfM/E3/qPaGObn0qgkdlujz12NgBq4+SSMqC0qtfc5bTazf8bHvE+6hLcQXUBK49qkXsvnuA==}
+    engines: {node: '>=20.11.1'}
+
+  '@sketchicon/hugeicons@0.3.0':
+    resolution: {integrity: sha512-x8HNrlSsC05k/5cZQDEmYhc9oqu9v13D8ywvvObwpfIefvQnOdbHY04v+8vDQfRxea8qly1j7ZlQgzEvpnZ/gw==}
+    engines: {node: '>=20.11.1'}
 
   '@swc/helpers@0.5.24':
     resolution: {integrity: sha512-6tcXo4kA8HgGO7AVmawB57RYi/piBPYVHVcO6dXjX+SZw8GoHmi262sp4v2Ha2kNP9Cx84qei27yT+fjS1lxgg==}
@@ -5069,6 +5083,20 @@ packages:
   simple-wcswidth@1.1.2:
     resolution: {integrity: sha512-j7piyCjAeTDSjzTSQ7DokZtMNwNlEAyxqSZeCS+CXH7fJ4jx3FuJ/mTW3mE+6JLs4VJBbcll0Kjn+KXI5t21Iw==}
 
+  sketchicon@0.3.0:
+    resolution: {integrity: sha512-V5O8fEBbcxu0c3QUckQSrHE3tlgsIUVYv/FoDKm1e61Er1iLo3We8JCqcb7n0Iz/IQiXlHK5lQoebBT81bg6JA==}
+    engines: {node: '>=20.11.1'}
+    hasBin: true
+    peerDependencies:
+      react: '>=18 <20'
+      react-native: '>=0.79 <1'
+      react-native-svg: '>=15 <16'
+    peerDependenciesMeta:
+      react-native:
+        optional: true
+      react-native-svg:
+        optional: true
+
   sliced@1.0.1:
     resolution: {integrity: sha512-VZBmZP8WU3sMOZm1bdgTadsQbcscK0UM8oKxKVBs4XAhUo2Xxzm/OFMGBkPusxw9xL3Uy8LrzEqGqJhclsr0yA==}
     deprecated: Unsupported
@@ -5131,6 +5159,10 @@ packages:
   supports-color@7.2.0:
     resolution: {integrity: sha512-qpCAvRl9stuOHveKsn7HncJRvv501qIacKzQlO/+Lwxc9+0q2wLyv4Dfvt80/DPn2pqOBsJdDiogXGR9+OvwRw==}
     engines: {node: '>=8'}
+
+  svg-pathdata@7.2.0:
+    resolution: {integrity: sha512-qd+AxqMpfRrRQaWb2SrNFvn69cvl6piqY8TxhYl2Li1g4/LO5F9NJb5wI4vNwRryqgSgD43gYKLm/w3ag1bKvQ==}
+    engines: {node: '>=20.11.1'}
 
   tailwind-merge@3.4.0:
     resolution: {integrity: sha512-uSaO4gnW+b3Y2aWoWfFpX62vn2sR3skfhbjsEnaBI81WD1wBLlHZe5sWf0AqjksNdYTbGBEd0UasQMT3SNV15g==}
@@ -7564,6 +7596,14 @@ snapshots:
   '@shikijs/vscode-textmate@10.0.2': {}
 
   '@sindresorhus/fnv1a@3.1.0': {}
+
+  '@sketchicon/core@0.3.0':
+    dependencies:
+      svg-pathdata: 7.2.0
+
+  '@sketchicon/hugeicons@0.3.0':
+    dependencies:
+      '@sketchicon/core': 0.3.0
 
   '@swc/helpers@0.5.24': {}
 
@@ -10441,6 +10481,11 @@ snapshots:
 
   simple-wcswidth@1.1.2: {}
 
+  sketchicon@0.3.0(react@19.3.1):
+    dependencies:
+      '@sketchicon/core': 0.3.0
+      react: 19.3.1
+
   sliced@1.0.1: {}
 
   sonic-boom@4.2.0:
@@ -10489,6 +10534,8 @@ snapshots:
   supports-color@7.2.0:
     dependencies:
       has-flag: 4.0.0
+
+  svg-pathdata@7.2.0: {}
 
   tailwind-merge@3.4.0: {}
 
