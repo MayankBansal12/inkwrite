@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { CodeXml, Maximize, Minimize, Pause, Pencil, Play, Sigma, Type } from "lucide-react";
+import { CodeXml, Maximize, Minimize, Pause, Pencil, Play, Sigma, Type } from "./icons";
 import { chapters } from "./cues";
 import { films, startFilm } from "./film";
 import styles from "./demo.module.css";

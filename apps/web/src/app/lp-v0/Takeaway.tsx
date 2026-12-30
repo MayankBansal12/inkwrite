@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Editor as Instance, JSONContent } from "@tiptap/react";
-import { PenTool, Sigma, Table2 } from "lucide-react";
+import { PenTool, Sigma, Table2 } from "./icons";
 import { ITEMS } from "@/editor/slash";
 import { Editor } from "@/editor/Editor";
 import { Arrow } from "./Wordmark";
@@ -198,7 +198,7 @@ export function Draft({ field, instance, shown, takeOver }: {
     style={shown ? undefined : { position: "absolute", inset: 0, visibility: "hidden" }}>
     <Editor instance={instance as React.MutableRefObject<Instance | null>} initial={draft.doc} resumeAt={draft} active
       onChange={() => { const editor = instance.current; if (editor && done.current) { judge(editor); preserve(editor); } }} pinned={false} focus={false}
-      outline={false} closeOutline={noop} search={false} closeSearch={noop} find={noop} showSample={noop} slashFirst={slashFirst}/>
+      outline={false} closeOutline={noop} search={false} closeSearch={noop} find={noop} slashFirst={slashFirst}/>
     <fieldset className={styles.tools} aria-label="Insert a block">
       <button type="button" onClick={() => insert("Drawing")}><PenTool size={17}/>Draw</button>
       <button type="button" onClick={() => insert("Math")}><Sigma size={17}/>Math</button>

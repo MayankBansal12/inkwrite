@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChoiceMenu } from "@/cloud/ChoiceMenu";
 import "@/cloud/share.css";
-import { Check, Globe, Link2, LockKeyhole, X } from "lucide-react";
+import { Check, Globe, Link2, LockKeyhole, X, choiceIcons } from "./icons";
 import { useDemo, typing } from "./arrival";
 import { Playback } from "./Playback";
 import { Cursor, Portrait } from "./people";
@@ -118,7 +118,7 @@ export function Together() {
         <span>{restricted ? "Link access" : "Anyone with the link"}
           <small>{restricted ? "Only people added above" : "Sign-in required"}</small>
         </span>
-        <ChoiceMenu label="General access" items={roles} value={role} container={root}
+        <ChoiceMenu icons={choiceIcons} label="General access" items={roles} value={role} container={root}
           choose={key => allow(key as Role)} />
       </div>
       <button type="button" className={styles.copy} onClick={copy} aria-live="polite">

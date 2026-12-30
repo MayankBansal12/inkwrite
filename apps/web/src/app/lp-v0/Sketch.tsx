@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { MousePointer2, Pencil, Redo2, Type, Undo2 } from "lucide-react";
+import { MousePointer2, Pencil, Redo2, Type, Undo2 } from "./icons";
 import { typing, useDemo } from "./arrival";
 import { Playback } from "./Playback";
 import styles from "./sketch.module.css";

@@ -5,9 +5,13 @@ import "./review.css";
 
 type Mode = "Original" | "Proposed";
 
+const defaultIcons = { Check, CheckCheck, ChevronDown, ChevronUp, Eye, MessageSquare, Undo2, X };
+
 export function ReviewControls({
   bar, active, busy, index, count, firstDraft, mode, setMode, expanded, expand, jump, finish, refine, undoDecision,
+  icons: { Check, CheckCheck, ChevronDown, ChevronUp, Eye, MessageSquare, Undo2, X } = defaultIcons,
 }: {
+  icons?: Record<keyof typeof defaultIcons, React.ComponentType<{ size: number }>>;
   bar: RefObject<HTMLElement | null>;
   active: {text:string; replacement:string};
   busy: boolean;

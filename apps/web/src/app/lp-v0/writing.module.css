@@ -24,7 +24,6 @@
   background:#23265f;
   color:#fff4da;
 }
-.action svg { width:1.06em; }
 .action.action.action:focus-visible { outline:2px solid #ffaf34; outline-offset:5px; border-radius:999px; }
 @media (prefers-reduced-motion:no-preference) {
   .action { transition:transform 600ms var(--spring); }

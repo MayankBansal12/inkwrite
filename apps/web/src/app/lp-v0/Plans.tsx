@@ -1,4 +1,6 @@
 import { SketchIcon } from "sketchicon/server";
+import Check from "@sketchicon/hugeicons/icons/check";
+import Add from "@sketchicon/hugeicons/icons/add-01";
 import Quill from "@sketchicon/hugeicons/icons/quill-write-01";
 import Team from "@sketchicon/hugeicons/icons/user-group-02";
 import { Arrow } from "./Wordmark";
@@ -26,9 +28,9 @@ export function Plans() {
             <strong>free</strong>
           </div>
           <ul>
-            <li>One workspace with up to 3 team members</li>
-            <li>Drawings, equations and live diagrams</li>
-            <li>Version history and Ask Ink</li>
+            <li><SketchIcon icon={Check} size={20} strokeWidth={2}/>One workspace with up to 3 team members</li>
+            <li><SketchIcon icon={Check} size={20} strokeWidth={2}/>Drawings, equations and live diagrams</li>
+            <li><SketchIcon icon={Check} size={20} strokeWidth={2}/>Version history and Ask Ink</li>
           </ul>
           <a className={styles.action} href={cloud ? "/docs" : "#your-turn"}>
             {cloud ? "sign in to share" : "try the editor"} <span><Arrow /></span>
@@ -51,7 +53,7 @@ export function Plans() {
       <h2>questions</h2>
       <div className={styles.questions}>
         {questions.map(([question, answer]) => <details key={question}>
-          <summary>{question}</summary>
+          <summary>{question}<SketchIcon icon={Add} size={30} strokeWidth={1.8}/></summary>
           <p>{answer}</p>
         </details>)}
       </div>

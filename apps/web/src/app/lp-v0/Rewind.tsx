@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import type { JSONContent } from "@tiptap/react";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { Check, History, RotateCcw, X } from "lucide-react";
+import { Check, History, RotateCcw, X, choiceIcons, rewindIcons } from "./icons";
 import { diffLines } from "diff";
 import { ChoiceMenu } from "@/cloud/ChoiceMenu";
 import { cursorInk } from "@/cloud/Avatar";
@@ -152,7 +152,7 @@ export function Rewind() {
         <History size={19}/><h2>Version history</h2>
         <button type="button" aria-label="Close version history" onClick={() => { choose(last); setClosed(true); }}><X size={18}/></button>
       </header>
-      <Timeline moments={moments} index={last-index} choose={i => choose(last-i)} onDrag={() => {}}/>
+      <Timeline icons={rewindIcons} moments={moments} index={last-index} choose={i => choose(last-i)} onDrag={() => {}}/>
       <div className="versions-layout">
         <nav aria-label="Saved versions">
           {newest.map(({id,time,who},i) => <button type="button" key={id ?? time} className="cloud-version" aria-pressed={index===last-i}
@@ -167,7 +167,7 @@ export function Rewind() {
               <strong>{people[who].name}</strong>
               {/* biome-ignore lint/a11y/noLabelWithoutControl: ChoiceMenu renders the labelled trigger button. */}
               <label>Compare with
-                <ChoiceMenu label="Compare with" container={root} value={compare}
+                <ChoiceMenu icons={choiceIcons} label="Compare with" container={root} value={compare}
                   choose={key => { setCompare(key); setShow(true); }}
                   items={[{key:"",label:"Previous version"}, ...newest.flatMap((v,i) =>
                     index===last-i || index-1===last-i ? [] : [{

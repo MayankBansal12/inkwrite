@@ -38,7 +38,6 @@
 .sheet :global(.write-pane) { min-width:0; }
 .sheet :global(.editor-surface) { padding:0; }
 .sheet :global(.app .editor) { padding:var(--top,40px) var(--pad,48px) 10px var(--indent,48px); max-width:none; }
-.sheet :global(.starter-slot),
 .sheet :global(.editor:not(:focus-within) .slash-menu),
 .player[data-live=false] :global(.source-tools),
 .player[data-live=false] :global(.block-edit),

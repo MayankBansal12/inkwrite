@@ -2,6 +2,8 @@ import { Menu } from "@base-ui/react/menu";
 import { Check, ChevronDown } from "lucide-react";
 import type { RefObject } from "react";
 
+const defaultIcons = { Check, ChevronDown };
+
 export function ChoiceMenu({
   label,
   items,
@@ -9,7 +11,9 @@ export function ChoiceMenu({
   choose,
   container,
   disabled,
+  icons: { Check, ChevronDown } = defaultIcons,
 }: {
+  icons?: Record<keyof typeof defaultIcons, React.ComponentType<{ size: number }>>;
   label: string;
   items: readonly { key: string; label: string; hint?: string }[];
   value: string;

@@ -39,7 +39,7 @@ export default function WritingPage({ doc, focus = false, ready, interactive = t
       <EmbedPreview.Provider value={preview}>
         <Editor instance={instance} initial={doc} onChange={save} resumeAt={start} active
           pinned={false} focus={false} outline={false} closeOutline={noop}
-          search={false} closeSearch={noop} find={noop} showSample={noop} slashFirst={slashFirst} />
+          search={false} closeSearch={noop} find={noop} slashFirst={slashFirst} />
       </EmbedPreview.Provider>
     </div>
   );

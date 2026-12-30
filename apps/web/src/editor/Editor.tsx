@@ -130,7 +130,7 @@ function matchingPosition(doc: ProseNode, from: ReadingPosition) {
   return position;
 }
 
-type Props = { jump?:React.MutableRefObject<string>; ask?:()=>void; resumeAt?: ReadingPosition; instance: React.MutableRefObject<TiptapEditor | null>; pinned: boolean; initial: JSONContent; onChange: (doc: JSONContent, change?:{before:JSONContent; size:number; from:number; index:number; removed:number}) => void; active: boolean; showSample: () => void;
+type Props = { jump?:React.MutableRefObject<string>; ask?:()=>void; resumeAt?: ReadingPosition; instance: React.MutableRefObject<TiptapEditor | null>; pinned: boolean; initial: JSONContent; onChange: (doc: JSONContent, change?:{before:JSONContent; size:number; from:number; index:number; removed:number}) => void; active: boolean; showSample?: () => void;
   outline: boolean; closeOutline: () => void; focus: boolean;
   search: boolean; closeSearch: () => void; find: () => void;
   /** Block titles the / menu lists first when nothing is typed. Defaults to the app's own order. */
@@ -366,7 +366,7 @@ export function Editor({ jump, ask, resumeAt, instance, pinned, initial, onChang
         >
           <div className="editor">
             <EditorContent editor={editor} />
-            {!collaboration?.readOnly && !focus && initial.content?.length === 1 && initial.content[0].type === "paragraph" &&
+            {showSample && !collaboration?.readOnly && !focus && initial.content?.length === 1 && initial.content[0].type === "paragraph" &&
               <div className="starter-slot">
                 <Starters visible={!initial.content[0].content?.length} journal={startJournal}
                   draw={() => insertDrawing(editor, editor.state.selection)} sample={showSample} sampleLabel={collaboration ? "Research note" : undefined} />

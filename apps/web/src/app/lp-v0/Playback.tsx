@@ -1,4 +1,4 @@
-import { Pause, Play } from "lucide-react";
+import { Pause, Play } from "./icons";
 import type { useDemo } from "./arrival";
 import styles from "./scene.module.css";
 
@@ -12,7 +12,7 @@ export function Playback({ demo, name, onResume }: {
     if (demo.state === "manual") onResume?.();
     demo.toggle();
   }} aria-label={`${playing ? "Pause" : "Play"} ${name} demo`}>
-    {playing ? <Pause size={13} fill="currentColor"/> : <Play size={13} fill="currentColor"/>}
+    {playing ? <Pause size={16} fill="currentColor"/> : <Play size={16} fill="currentColor"/>}
     {playing ? "pause" : "play"}
   </button>;
 }

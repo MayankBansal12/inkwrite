@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowUp, Undo2, X } from "lucide-react";
+import { ArrowUp, Undo2, X, reviewIcons } from "./icons";
 import { ReviewControls } from "@/editor/ReviewControls";
 import "@/editor/workspace.css";
 import "@/editor/conversation.css";
@@ -115,7 +115,7 @@ export function AskInk() {
     <div className={styles.workspace} data-chat={chat} data-question={shown===0}>
       <div className={styles.writer}>
         <div className="review-slot">
-          {shown>0 && (open.length ? <ReviewControls bar={bar} active={{text:was,replacement:now}} busy={false}
+          {shown>0 && (open.length ? <ReviewControls icons={reviewIcons} bar={bar} active={{text:was,replacement:now}} busy={false}
             index={open.indexOf(active)} count={open.length} firstDraft={false} mode={mode} setMode={setMode}
             expanded={expanded ?? (played>=5600)} expand={expand} jump={jump} finish={finish}
             refine={refine} undoDecision={past.length ? undo : undefined}/> :
