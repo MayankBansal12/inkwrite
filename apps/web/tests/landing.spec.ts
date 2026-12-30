@@ -240,9 +240,11 @@ test("rewind returns to the edited draft and retains the earlier version", async
   await expect(card.getByRole("navigation", {name:"Saved versions"})).toBeVisible();
   const lost = card.getByText("With a full house, it lasted 1.2 seconds.");
   const slider = card.getByRole("slider");
-  await expect(card.getByRole("button", {name:"Latest"})).toBeEnabled({timeout:12000});
   await card.getByRole("button",{name:"Pause Rewind demo"}).click();
   await expect(card.getByRole("button",{name:"Play Rewind demo"})).toBeVisible();
+  // Pausing on the newest revision leaves Latest disabled.
+  await slider.fill("3");
+  await expect(lost).toBeVisible();
   await card.getByRole("button", { name: "Latest" }).click();
   await expect(card).toContainText("The echo faded faster.");
   await expect(lost).toHaveCount(0);
