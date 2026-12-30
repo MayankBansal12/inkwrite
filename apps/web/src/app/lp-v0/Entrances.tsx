@@ -7,11 +7,44 @@ import { motionAllowed } from "./motion";
 // once, the first time they come into view. Only things still below the fold
 // at hydration wait, so nothing already on screen ever blinks out, and a slow
 // script load leaves the page exactly as rendered.
-const SECTIONS = "main > section[id], #why";
+const SECTIONS = "main > section[id]:not([data-feature])";
 const STAGGER = 40;
 const LENGTH = 380;
 
+// Watch the unscaled sections, so animating the contents cannot move the
+// trigger. A thin band just below centre accounts for the sticky header.
+// This also works for cards taller than the screen and changes in their height.
+function followFeatures() {
+  const sections = document.querySelectorAll<HTMLElement>("main > [data-feature]");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  let observer: IntersectionObserver | undefined;
+  function observe() {
+    observer?.disconnect();
+    if (reduce.matches) {
+      sections.forEach(section => { section.dataset.feature = ""; });
+      return;
+    }
+    const top = Math.round(innerHeight / 2) + 32;
+    observer = new IntersectionObserver(entries => {
+      for (const {target, isIntersecting} of entries) {
+        (target as HTMLElement).dataset.feature = isIntersecting ? "active" : "dim";
+      }
+    }, { rootMargin: `-${top}px 0px ${top + 1 - innerHeight}px` });
+    for (const section of sections) observer.observe(section);
+  }
+  observe();
+  window.addEventListener("resize", observe);
+  reduce.addEventListener("change", observe);
+  return () => {
+    window.removeEventListener("resize", observe);
+    reduce.removeEventListener("change", observe);
+    observer?.disconnect();
+    sections.forEach(section => { section.dataset.feature = ""; });
+  };
+}
+
 export function Entrances() {
+  useEffect(followFeatures, []);
   useEffect(() => {
     if (!motionAllowed()) return;
     const waiting: HTMLElement[] = [];

@@ -153,10 +153,10 @@ button.transport.transport[data-wait=true] { gap:8px; }
   .together .comment { margin-top:32px; background:var(--panel-paper); }
 }
 @media(prefers-reduced-motion:no-preference) {
-  .scene[data-enter=go] .share { animation:invite 340ms 40ms var(--spring) both; }
-  .scene[data-enter=go] .faces span { animation:join 430ms var(--spring) backwards; }
-  .scene[data-enter=go] .faces span:nth-child(2) { animation-delay:190ms; }
-  .scene[data-enter=go] .faces span:nth-child(3) { animation-delay:290ms; }
+  [data-feature=active] .scene .share { animation:invite 340ms 40ms var(--spring) both; }
+  [data-feature=active] .scene .faces span { animation:join 430ms var(--spring) backwards; }
+  [data-feature=active] .scene .faces span:nth-child(2) { animation-delay:190ms; }
+  [data-feature=active] .scene .faces span:nth-child(3) { animation-delay:290ms; }
 }
 @keyframes invite { from { opacity:.4; transform:translate(-36px,10px) scale(.94); } }
 @keyframes join { from { opacity:0; transform:scale(.55) translateY(8px); } }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Ink } from "@/components/Ink";
 import { Arrow } from "./Wordmark";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -56,7 +57,7 @@ function Takeaway(){
   return <>
     <div className={`${player.sheet} ${turn.page}`} id="draft-page">
       <div className={turn.starters}>
-        <button type="button" data-start="">a blank page</button>
+        <button type="button" data-start="" aria-pressed="true" suppressHydrationWarning>a blank page</button>
         {starterNames.map(name => <button key={name} type="button" data-start={name} aria-pressed="false" suppressHydrationWarning>{starterLabels[name]}</button>)}
       </div>
       {!live && <textarea ref={field} className={turn.initial} aria-label="Your draft" placeholder="What’s on your mind?"/>}
@@ -89,12 +90,23 @@ export function Ending() {
   return <>
     <section id="why" className={moment.moment} suppressHydrationWarning>
       <Ambient band="note" />
-      <h2 suppressHydrationWarning>why I made this</h2>
-      <div suppressHydrationWarning className={styles.note}>
-        <p>I love writing, but I kept opening an editor, staring at the blank page and closing it again.</p>
-        <p>I wanted to be able to start with a sketch or a question and find the words as I went. I couldn’t find an editor that made me want to keep writing, so I built my own.</p>
-        <p>— <a href="https://github.com/MayankBansal12">Mayank</a></p>
-      </div>
+      <article suppressHydrationWarning className={styles.letter}>
+        <div className={styles.note}>
+          <h2>why I made this</h2>
+          <p>I love writing. But I kept opening an editor, staring at the blank page and closing it again.</p>
+          <p>Sometimes the first thing I have is a question. Sometimes it’s a sketch with an arrow pointing at the part I don’t understand yet.</p>
+          <p>I built inkwrite so I could <mark>start there</mark> and find the words as I went.</p>
+          <a href="https://github.com/MayankBansal12">Mayank</a>
+          <div className={styles.postage} aria-hidden="true">
+            <span><Ink size={42}/>inkwrite</span>
+            <svg viewBox="0 0 142 62" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <circle cx="32" cy="31" r="29"/><circle cx="32" cy="31" r="24"/>
+              <path d="M15 29 49 19 31 44 27 34Z M27 34 49 19 30 36"/>
+              {[19,27,35,43].map(y=><path key={y} d={`M65 ${y} q18 -10 36 0 t36 0`}/>)}
+            </svg>
+          </div>
+        </div>
+      </article>
     </section>
   </>;
 }

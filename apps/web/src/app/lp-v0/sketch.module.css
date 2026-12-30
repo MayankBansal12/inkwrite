@@ -8,7 +8,7 @@
   border-color:#2b2f8f44;
   background:radial-gradient(circle,#2b2f8f21 1px,transparent 1.3px) center / 14px 14px;
 }
-.command { position:absolute; top:0; left:0; color:var(--ink); }
+.command { z-index:1; position:absolute; top:0; left:0; color:var(--ink); }
 .command span, .tools {
   display:flex;
   align-items:center;
@@ -21,7 +21,7 @@
   border-radius:10px;
 }
 .command span { margin-top:6px; background:var(--ink-wash); padding-right:60px; }
-.tools { position:absolute; inset:-8px 0 auto; margin-inline:auto; width:max-content; opacity:0; transform:translateY(6px) scale(.95); }
+.tools { z-index:1; position:absolute; inset:-8px 0 auto; margin-inline:auto; width:max-content; opacity:0; transform:translateY(6px) scale(.95); }
 .tools b { padding:5px; display:grid; border-radius:5px; background:var(--ink-wash); }
 .block[data-drawing=true] .tools { opacity:1; transform:none; }
 .caret { display:inline-block; height:1em; width:2px; background:var(--ink); vertical-align:-.12em; }

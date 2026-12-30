@@ -41,9 +41,8 @@ export function Header() {
     <header className={styles.header} data-shown={shown} inert={!shown}>
       <a href="#top" aria-label="inkwrite home"><Ink size={24}/><Wordmark solid/></a>
       <nav aria-label="About inkwrite">
-        <a href="#your-turn">try it</a>
         <a href="#pricing">pricing</a>
-        <a href="#faq">faq</a>
+        <a href="#faq">questions</a>
       </nav>
       <a className={styles.start} href="/playground?start=blank">start writing <span><Arrow/></span></a>
     </header>

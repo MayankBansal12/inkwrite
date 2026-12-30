@@ -71,33 +71,43 @@ export default function LandingPage() {
             seen it, and from here on keeps every keystroke meant for the
             draft until the editor takes over (pen.ts). */}
         <script dangerouslySetInnerHTML={{__html:penScript}} />
-        <section className={moment.moment} id="sketch">
-          <h2>draw as you write</h2>
-          <p>Type /draw to sketch a thought, then keep writing on the same page.</p>
-          <Guard find="#sketch-player"><Sketch /></Guard>
+        <section className={moment.moment} data-feature="" id="sketch" suppressHydrationWarning>
+          <div className={moment.feature}>
+            <h2>draw as you write</h2>
+            <p>Type /draw to sketch a flight path, then go straight back to your notes.</p>
+            <Guard find="#sketch-player"><Sketch /></Guard>
+          </div>
         </section>
-        <section className={moment.moment} id="diagram" suppressHydrationWarning>
+        <section className={moment.moment} data-feature="" id="diagram" suppressHydrationWarning>
           <Guard find='[data-ambient="late"]'><Ambient band="late" /></Guard>
-          <h2>make a diagram move</h2>
-          <p>Drag the slider to fill the hall. To reuse this model, type /html and paste its code.</p>
-          <Guard find="#diagram-player"><Player><RestingPage /></Player></Guard>
+          <div className={moment.feature}>
+            <h2>bring a model to life</h2>
+            <p>Fill the hall and watch the echo fade. Copy the model into any /html block.</p>
+            <Guard find="#diagram-player"><Player><RestingPage /></Player></Guard>
+          </div>
         </section>
-        <section className={moment.moment} id="together" suppressHydrationWarning>
+        <section className={moment.moment} data-feature="" id="together" suppressHydrationWarning>
           <Guard find='[data-ambient="pool"]'><Ambient band="pool" /></Guard>
-          <h2>write together</h2>
-          <p>Ram joined by link. Choose what everyone with the link can do.</p>
-          <Guard find="#together-player"><Together /></Guard>
+          <div className={moment.feature}>
+            <h2>write together</h2>
+            <p>Parth is editing the lab notes. Should Ram be able to edit or just leave comments?</p>
+            <Guard find="#together-player"><Together /></Guard>
+          </div>
         </section>
-        <section className={moment.moment} id="rewind" suppressHydrationWarning>
-          <h2>rewind a draft</h2>
-          <p>A rewrite lost the measurements. Parth’s 4:31 pm draft still has them.</p>
-          <Guard find="#rewind-player"><Rewind /></Guard>
+        <section className={moment.moment} data-feature="" id="rewind" suppressHydrationWarning>
+          <div className={moment.feature}>
+            <h2>rewind a draft</h2>
+            <p>A rewrite lost the measurements. Parth’s 4:31 pm draft still has them.</p>
+            <Guard find="#rewind-player"><Rewind /></Guard>
+          </div>
         </section>
-        <section className={moment.moment} id="ask-ink" suppressHydrationWarning>
+        <section className={moment.moment} data-feature="" id="ask-ink" suppressHydrationWarning>
           <Guard find='[data-ambient="evening"]'><Ambient band="evening" /></Guard>
-          <h2>ask ink</h2>
-          <p>Select a highlighted edit to review it. Would you keep “Maybe”?</p>
-          <Guard find="#ask-ink-player"><AskInk /></Guard>
+          <div className={moment.feature}>
+            <h2>ask ink</h2>
+            <p>Ink tightened the conclusion. Would you keep “Maybe”?</p>
+            <Guard find="#ask-ink-player"><AskInk /></Guard>
+          </div>
         </section>
         <Plans />
         <Guard find="#why"><Ending /></Guard>

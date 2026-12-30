@@ -17,6 +17,7 @@ export function useTransport(root:RefObject<HTMLElement|null>, prepared:boolean,
   useEffect(()=>{
     if(!ready || stopped)return;
     const node=root.current!;
+    const section=node.closest<HTMLElement>("[data-feature]");
     const media=matchMedia("(prefers-reduced-motion: reduce)");
     let frame=0;
     let previous=0;
@@ -36,7 +37,7 @@ export function useTransport(root:RefObject<HTMLElement|null>, prepared:boolean,
       const {top,bottom,height}=node.getBoundingClientRect();
       const near=bottom>=-approach && top<=innerHeight+approach;
       const visible=Math.min(bottom,innerHeight)-Math.max(0,top);
-      if(!near || media.matches || document.hidden || visible<height*threshold || navigating()){
+      if(!near || section?.dataset.feature==="dim" || media.matches || document.hidden || visible<height*threshold || navigating()){
         stop();
         // A partially visible card keeps the exact same document and clock.
         // Prime it before entry, even when approaching from below.
@@ -51,6 +52,8 @@ export function useTransport(root:RefObject<HTMLElement|null>, prepared:boolean,
     const observer=new IntersectionObserver(sync,{threshold:[0,threshold]});
     const nearby=new IntersectionObserver(sync,{rootMargin:approach+"px 0px"});
     observer.observe(node);
+    const focus=new MutationObserver(sync);
+    if(section)focus.observe(section,{attributeFilter:["data-feature"]});
     nearby.observe(node);
     sync();
     media.addEventListener("change",sync);
@@ -60,6 +63,7 @@ export function useTransport(root:RefObject<HTMLElement|null>, prepared:boolean,
     return ()=>{
       stop();
       observer.disconnect();
+      focus.disconnect();
       nearby.disconnect();
       media.removeEventListener("change",sync);
       document.removeEventListener("visibilitychange",sync);

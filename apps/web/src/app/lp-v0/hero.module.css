@@ -135,3 +135,7 @@
 @media(max-width:360px) {
   .intro::after {left:2%;top:93%}
 }
+@media(prefers-reduced-motion:no-preference) {
+  .film { transition:opacity 350ms ease,scale 400ms var(--ease-out); }
+  .hero:has(~ [data-feature=active]) .film:not(:has(:focus-visible)) { opacity:.3; scale:.88; }
+}

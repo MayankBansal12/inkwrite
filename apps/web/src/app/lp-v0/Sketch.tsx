@@ -51,6 +51,11 @@ export function Sketch() {
           <MousePointer2 size={16}/><b><Pencil size={16}/></b><Type size={16}/><Undo2 size={16}/><Redo2 size={16}/>
         </div>
         <svg aria-hidden="true" viewBox="0 0 548 178" fill="none" strokeLinecap="round" strokeLinejoin="round">
+          {/* A light pencil guide keeps the subject visible while the pen
+              is still writing the question or crossing the page. */}
+          {time < end && <g stroke="#465590" opacity=".25" strokeWidth="2" strokeDasharray="6 5">
+            {paths.map(({d, from, ms}) => time < from + ms && <path key={d} d={d}/>)}
+          </g>}
           {paths.map(({d, ms, color, from}) => {
             const fraction = Math.min(1, (time-from)/ms);
             return fraction < 0 ? null : <g key={d}>

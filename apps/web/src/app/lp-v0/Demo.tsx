@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Maximize, Minimize, Pause, Play } from "lucide-react";
+import { CodeXml, Maximize, Minimize, Pause, Pencil, Play, Sigma, Type } from "lucide-react";
 import { chapters } from "./cues";
 import { films, startFilm } from "./film";
 import styles from "./demo.module.css";
 
+const icons = {write:Type, sketch:Pencil, maths:Sigma, diagram:CodeXml};
 const phone = "(max-width: 650px)";
 const clock = (time: number) => Math.floor(time / 60) + ":" + String(Math.floor(time % 60)).padStart(2, "0");
 
@@ -123,7 +124,7 @@ export function Demo() {
       <button type="button" ref={control} className={styles.toggle} aria-label={label} onClick={toggle}>
         {playing ? <Pause size={16} fill="currentColor"/> : <Play size={16} fill="currentColor"/>}
       </button>
-      <span>{started ? current?.caption ?? "Words, sketches and a working diagram." : "inkwrite in 20 seconds"}</span>
+      <span>{started ? current?.caption ?? "Can one sound cancel another?" : "inkwrite in 20 seconds"}</span>
       <time>{duration > 0 && `${clock(elapsed)} / ${clock(duration)}`}</time>
       <button type="button" aria-label={expanded ? "Exit fullscreen" : "Full screen"} onClick={enlarge}>
         {expanded ? <Minimize size={18}/> : <Maximize size={18}/>}
@@ -161,8 +162,11 @@ export function Demo() {
         </a>)}
     </div>
     <div role="group" aria-label="Jump to a chapter" className={styles.chapters}>
-      {chapters.map(c => <button key={c.label} type="button" disabled={!ready} aria-current={current === c ? "true" : undefined}
-        onClick={() => seek(c.at, true)}>{c.label}</button>)}
+      {chapters.map(c => {
+        const Icon = icons[c.label];
+        return <button key={c.label} type="button" disabled={!ready} aria-current={current === c ? "true" : undefined}
+          onClick={() => seek(c.at, true)}><Icon aria-hidden size={17}/>{c.label}</button>;
+      })}
     </div>
   </figure>;
 }

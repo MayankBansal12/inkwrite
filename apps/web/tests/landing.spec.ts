@@ -585,7 +585,8 @@ test("the pitch, plans, FAQ and contact details lead to a last hands-on draft", 
   await expect(pricing).toBeInViewport();
   await expect(pricing.locator("article").first()).toContainText(/free.*one workspace.*up to 3 team members/i);
   await expect(pricing.getByRole("link",{name:"talk to us"})).toHaveAttribute("href",/^mailto:hi@inkwrite\.page/);
-  await page.locator("header").getByRole("link", {name:"faq"}).click();
+  await page.locator("header").getByRole("link", {name:"questions"}).click();
+  await expect(page.getByRole("heading", {name:"questions", exact:true})).toBeInViewport();
   const first = page.locator("#faq details").first();
   await first.locator("summary").press("Enter");
   await expect(first.locator("p")).toBeVisible();
@@ -710,17 +711,26 @@ test("the footer continues the draft and returning does not clone or overwrite t
   await expect(doc).toHaveText("Under the balcony at noon");
 });
 
-test("shared editor styles preserve each feature's entrance",async ({page})=>{
-  for(const id of ["rewind-player","ask-ink-player"]){
-    // Each entrance now starts just before the card reaches the viewport.
+for (const width of [390, 1440]) {
+  test(`scroll focus follows the tour in both directions at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width,height:844});
     await page.goto("/");
-    const card = page.locator("#"+id);
-    await expect(card).toHaveAttribute("data-enter","wait");
-    await card.scrollIntoViewIfNeeded();
-    await expect(card).toHaveCSS("transition-duration","0.38s, 0.38s");
-    await expect(card).toHaveCSS("opacity","1");
-  }
-});
+    for (const id of ["sketch","diagram","together","rewind","ask-ink","rewind"]) {
+      const section = page.locator("#"+id);
+      await section.evaluate(el => el.scrollIntoView({block:"center"}));
+      await expect(section).toHaveAttribute("data-feature","active");
+      const group = section.locator("div:has(> h2)").first();
+      await expect(group).toHaveCSS("opacity","1");
+      await expect(page.locator('[data-feature="dim"] > div:has(> h2)')).toHaveCount(4);
+      await expect(page.locator('[data-feature="dim"] > div:has(> h2)').first()).toHaveCSS("opacity","0.3");
+    }
+    await page.emulateMedia({reducedMotion:"reduce"});
+    for (const group of await page.locator("[data-feature] > div:has(> h2)").all()) {
+      await expect(group).toHaveCSS("opacity","1");
+      await expect(group).toHaveCSS("scale","none");
+    }
+  });
+}
 
 test("the model can be reused in a fresh HTML block",async ({page,context})=>{
   await context.grantPermissions(["clipboard-read","clipboard-write"]);
@@ -746,11 +756,14 @@ test("the model can be reused in a fresh HTML block",async ({page,context})=>{
   await expect(model.locator("#echo")).toHaveText("1.2 s");
 });
 
-test("try it jumps to the writing surface and takes the first key",async ({page})=>{
+test("compact navigation leaves writing to the last section and accepts the first key",async ({page})=>{
   await page.setViewportSize({width:390,height:844});
   await page.goto("/");
   await page.locator("#sketch").evaluate(section=>section.scrollIntoView({block:"start"}));
-  await page.getByRole("link",{name:"try it",exact:true}).click();
+  await expect(page.locator("header nav a")).toHaveText(["pricing","questions"]);
+  const turn = page.locator("#your-turn");
+  await turn.evaluate(section=>section.scrollIntoView({block:"start"}));
+  await turn.locator(".prose").click();
   await page.keyboard.type("The first sentence.");
   await expect(page.locator("#your-turn .prose")).toHaveText("The first sentence.");
   await expect(page.locator("#your-turn .prose")).toBeInViewport();

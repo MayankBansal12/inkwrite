@@ -43,6 +43,7 @@ export function useDemo(root: RefObject<HTMLElement | null>, cues: number[], dur
   useEffect(() => {
     const node = root.current;
     if (state !== "playing" || !node) return;
+    const section = node.closest<HTMLElement>("[data-feature]");
     let visible = false;
     let started: number | undefined;
     let timer: number;
@@ -81,7 +82,7 @@ export function useDemo(root: RefObject<HTMLElement | null>, cues: number[], dur
       started = undefined;
     }
     function update() {
-      const active = visible && !document.hidden && !navigating();
+      const active = visible && section?.dataset.feature !== "dim" && !document.hidden && !navigating();
       node?.toggleAttribute("data-running", active);
       if (!active) pause();
       else if (started === undefined) tick();
@@ -91,12 +92,15 @@ export function useDemo(root: RefObject<HTMLElement | null>, cues: number[], dur
       update();
     }, {threshold: [0, .28]});
     observer.observe(node);
+    const focus = new MutationObserver(update);
+    if (section) focus.observe(section, {attributeFilter:["data-feature"]});
     document.addEventListener("visibilitychange", update);
     window.addEventListener("navigation-settled", update);
     return () => {
       pause();
       node.removeAttribute("data-running");
       observer.disconnect();
+      focus.disconnect();
       document.removeEventListener("visibilitychange", update);
       window.removeEventListener("navigation-settled", update);
     };

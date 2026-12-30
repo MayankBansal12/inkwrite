@@ -84,14 +84,29 @@
   background:#fffef7f5; color:var(--ink);
   box-shadow:0 1px 2px #16163030,0 6px 22px #10142e33,0 0 0 5px #ffffff40;
 }
-.chapters { display:flex; justify-content:space-evenly; align-items:center; padding:4px 0; font:400 17px/20px "Syahi Solid",sans-serif; }
-.chapters button { position:relative; height:44px; padding:0 10px; }
-.chapters button[aria-current] { color:var(--ink); }
-.chapters button[aria-current]::after { content:""; position:absolute; inset:auto 6px 5px; height:3px; background:var(--marigold); border-radius:50%; transform:rotate(-2deg); }
+.chapters {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:4px;
+  padding:5px 0;
+  font:400 17px/20px "Syahi Solid",sans-serif;
+}
+.chapters button {
+  display:flex;
+  justify-content:center;
+  gap:8px;
+  height:44px;
+  border-radius:10px;
+}
+.chapters button svg { color:var(--ink); }
+.chapters button[aria-current] { background:#292c9012; color:var(--ink); }
+@media(prefers-reduced-motion:no-preference) {
+  .chapters button { transition:background-color 170ms ease-out,color 170ms ease-out; }
+}
 .sheet[data-ready=false] .bar :is(button,input,time) { visibility:hidden; }
 .sheet[data-ready=false] .chapters { pointer-events:none; }
 @media(hover:hover) {
-  .sheet .chapters button:hover { color:var(--ink); text-decoration:underline; text-underline-offset:5px; }
+  .sheet .chapters button:hover { background:#292c901c; color:var(--ink); }
   .bar button:hover { background-color:#8585a222; }
   .bar .toggle:hover { color:white; }
 }
@@ -103,8 +118,9 @@
   .screen { aspect-ratio:4/5; background-image:url("data:image/webp;base64,UklGRr4AAABXRUJQVlA4ILIAAABQBQCdASoYAB4APuVepU2pJSOiMAwBIByJYwDOOCHw4jUcPpuhmYZSnEpEhNLLcRaXQ0AA/vHhHwgQyZJfyflX0bqBAXufMPx/w/oqoSQQFFKU5l9gYCfy9XZLqbUcza2jHzLTxrRjp8fmVQmyfyaPkiLJpLzHGk4gX05+j/+VwAUajWm/7ononivmc7obiD6hcQisJJvNMxXkfOERMJyedlf5n/P9O8G1jgr8wGcXStAA"); }
   .screen a[data-film=phone] { display:grid; }
   .screen a[data-film=wide] { display:none; }
-  .chapters { display:grid; grid-template-columns:repeat(12,1fr); font-size:15px; }
-  .chapters button { grid-column:span 3; justify-self:center; padding:0 6px; }
+  .chapters { font-size:14px; gap:0; }
+  .chapters button { flex-direction:column; gap:2px; }
+  .chapters button svg { width:15px; height:15px; }
 
   .sheet::after { inset:4px -2px -3px; transform:rotate(-.6deg); }
 }
