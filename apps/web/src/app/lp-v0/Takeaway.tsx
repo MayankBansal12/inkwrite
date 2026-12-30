@@ -225,6 +225,15 @@ function keepTheLook(editor: Instance) {
 
 export function Open({ instance }: { instance: RefObject<Instance | null> }) {
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const error = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    // Start writing can also trigger this handoff from the hero or footer.
+    if (failed) {
+      button.current?.focus({ preventScroll: true });
+      error.current?.scrollIntoView({ block: "center" });
+    }
+  }, [failed]);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (window.__pen?.openDraft) {
@@ -239,6 +248,7 @@ export function Open({ instance }: { instance: RefObject<Instance | null> }) {
   async function open() {
     const editor = instance.current;
     if (!editor || busy) return;
+    setFailed(false);
     setBusy(true);
     try {
       const doc = editor.getJSON();
@@ -257,8 +267,15 @@ export function Open({ instance }: { instance: RefObject<Instance | null> }) {
       window.location.assign("/playground");
     } catch {
       setBusy(false);
-      window.alert("inkwrite couldn't save this document. Check that browser storage is enabled and try again.");
+      setFailed(true);
     }
   }
-  return <button ref={button} type="button" data-open-draft="" className={styles.open} disabled={busy} onClick={open}>open in inkwrite <span><Arrow/></span></button>;
+  return <>
+    {failed && <p ref={error} className={styles.error} role="alert">
+      Couldn’t open your draft. Check your browser’s storage settings and try again, or copy your work before leaving.
+    </p>}
+    <button ref={button} type="button" data-open-draft="" className={styles.open} disabled={busy} aria-busy={busy} onClick={open}>
+      {busy ? "opening…" : "open in inkwrite"} <span><Arrow/></span>
+    </button>
+  </>;
 }

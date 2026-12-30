@@ -50,7 +50,7 @@
   margin-left:auto;
   font:400 14px/20px var(--demo-font);
 }
-:global(#your-turn[data-written][data-unsaved]) .starters::after { content:"Unsaved"; }
+:global(#your-turn[data-written][data-unsaved]) .starters::after { content:"Unsaved"; color:#902b29; }
 :global(#top:not([data-scripted])) .starters { display:none; }
 .turn > div:first-child { z-index:1; }
 .turn :global(.prose > p.is-empty:only-child)::before { content:"I keep thinking about…"; }
@@ -62,8 +62,17 @@
 }
 .actions {
   display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:12px;
   justify-content:flex-end;
   padding:8px 20px 20px;
+}
+.actions .error {
+  flex:1 1 300px;
+  margin:0;
+  color:#902b29;
+  font:500 15px/1.45 var(--demo-font);
 }
 .open { composes:action from "./writing.module.css"; }
 .turn .open { font-size:16px; box-shadow:0 2px 5px #23265f14; }

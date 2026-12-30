@@ -62,6 +62,8 @@ label { display:flex; align-items:center; justify-content:space-between; gap:24p
 span { display:block; color:#cfc7dc; font-size:12px }
 output { min-width:8ch; font-size:20px; white-space:nowrap }
 output:last-child { text-align:right; color:#ffd28e }
+@media (forced-colors:none) { ::selection { background:#ffbd64; color:#1d2033 } }
+input:focus-visible { outline:2px solid #ffbd64; outline-offset:2px }
 input { flex:1; min-width:0; margin:0; height:42px; accent-color:#ffb363; cursor:grab; touch-action:pan-y }
 @media(max-width:470px) {
   label { display:grid; grid-template-columns:1fr 1fr; gap:4px; }

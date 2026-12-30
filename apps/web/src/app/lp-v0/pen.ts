@@ -66,7 +66,12 @@ function pen(key: string) {
   const save = (f: HTMLTextAreaElement) => {
     P.text = f.value;
     P.head = f.selectionEnd;
-    try { localStorage.setItem(key, JSON.stringify({ text: f.value, head: f.selectionEnd })); } catch {}
+    try {
+      localStorage.setItem(key, JSON.stringify({ text: f.value, head: f.selectionEnd }));
+      turn()?.removeAttribute("data-unsaved");
+    } catch {
+      turn()?.setAttribute("data-unsaved", "");
+    }
   };
   // The three ways to start (round 11). The section carries the current one
   // (data-starter) and whether the page holds the visitor's own words

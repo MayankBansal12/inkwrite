@@ -24,7 +24,7 @@
   background:#23265f;
   color:#fff4da;
 }
-.action.action.action:focus-visible { outline:2px solid #ffaf34; outline-offset:5px; border-radius:999px; }
+.action.action.action:focus-visible { outline:2px solid #23265f; outline-offset:3px; box-shadow:0 0 0 7px #ffcb72; }
 @media (prefers-reduced-motion:no-preference) {
   .action { transition:transform 600ms var(--spring); }
   .action:active { transform:scale(.97); transition:transform 100ms var(--ease-out); }

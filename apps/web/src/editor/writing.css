@@ -68,7 +68,7 @@
 .app:has(.find) .replace-notice { display:none; }
 .find-row { max-width:660px; display:flex; align-items:center; gap:3px; margin:auto; }
 .find-field { display:flex; flex:1; min-width:0; align-items:center; border:1px solid transparent; background:var(--panel); border-radius:var(--control); padding:0 9px; }
-.find-field:focus-within { border-color:color-mix(in srgb,var(--text) 24%,transparent); }
+.find-field:focus-within { outline:2px solid var(--accent); outline-offset:-1px; }
 .find input { color:inherit; outline:none; font:inherit; min-width:0; flex:1; background:none; padding:0; border:0; height:33px; }
 .find [role=status] { white-space:nowrap; color:var(--muted); font-variant-numeric:tabular-nums; font-size:12px; }
 .find button:disabled { opacity:.45; }

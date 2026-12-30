@@ -27,6 +27,23 @@ for (const width of [1280, 390]) {
   });
 }
 
+test("selection uses ink on warm paper and respects forced colors", async ({ page }) => {
+  for (const look of ["dusk", "press"]) {
+    await page.goto("/?look=" + look);
+    const tagline = page.locator("#name + p");
+    await tagline.selectText();
+    const selection = () => tagline.evaluate(node => {
+      const style = getComputedStyle(node, "::selection");
+      return [style.color, style.backgroundColor];
+    });
+    const paper = look === "dusk" ? "rgb(255, 189, 100)" : "rgb(255, 218, 145)";
+    expect(await selection()).toEqual(["rgb(29, 32, 51)", paper]);
+    await page.emulateMedia({ forcedColors: "active" });
+    expect((await selection())[1]).not.toBe(paper);
+    await page.emulateMedia({ forcedColors: "none" });
+  }
+});
+
 test("dusk carries into a new editor without overriding a saved appearance", async ({ page }) => {
   const start = page.getByRole("main").getByRole("link", { name: "start writing" });
   // Next may remount the loading shell before the workspace bundle arrives.
@@ -96,6 +113,47 @@ async function writeInLandingDraft(page: Page, text: string) {
   await page.waitForFunction(() => (window as { __pen?: { live: boolean } }).__pen?.live);
   await expect(page.locator("#your-turn .prose")).toHaveText(text);
 }
+
+test("the plain draft only claims a local save after storage succeeds", async ({ page }) => {
+  // Keep the early textarea in place before the rich editor loads.
+  await page.route(/\/_next\/static\/.*\.js(\?|$)/, route => route.abort());
+  await page.goto("/");
+  await page.evaluate(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function () {
+      Storage.prototype.setItem = setItem;
+      throw new DOMException("Storage full", "QuotaExceededError");
+    };
+  });
+  const draft = page.locator("#your-turn textarea");
+  await draft.fill("First line");
+  await expect(page.locator("#your-turn")).toHaveAttribute("data-unsaved", "");
+  await draft.fill("First line.");
+  await expect(page.locator("#your-turn")).not.toHaveAttribute("data-unsaved");
+});
+
+test("a failed draft handoff shows an inline error and lets the writer retry", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await writeInLandingDraft(page, "Keep this sentence.");
+  await page.evaluate(() => {
+    const transaction = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (...args) {
+      if (args[1] === "readwrite") {
+        IDBDatabase.prototype.transaction = transaction;
+        throw new DOMException("Storage full", "QuotaExceededError");
+      }
+      return transaction.apply(this, args);
+    };
+  });
+  await page.getByRole("main").getByRole("link", {name:"start writing"}).click();
+  await expect(page.locator("#your-turn [role=alert]")).toBeInViewport();
+  await expect(page.locator("#your-turn .prose")).toHaveText("Keep this sentence.");
+  const retry = page.locator("[data-open-draft]");
+  await expect(retry).toBeFocused();
+  await retry.click();
+  await page.waitForURL("**/playground");
+  await expect(page.locator(".prose")).toHaveText("Keep this sentence.");
+});
 
 test("write in the landing draft, then open in inkwrite: same words, same look", async ({ page }) => {
   await writeInLandingDraft(page, "Travel light, write often.");

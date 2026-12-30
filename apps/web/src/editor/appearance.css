@@ -1,10 +1,12 @@
 .app { background: var(--bg); color: var(--text); }
 [data-theme="Sepia"] {
+  --selection-paper: #ffce80;
   --bg: #f7efdf; --panel: #fff9ef; --text: #47372a; --line: #e2d5bd; --faint: #efe4d0;
   --muted: #826f58; --accent: #9c5226; --accent-soft: #f4dbc1;
 }
 [data-theme="Dark"] {
   color-scheme: dark;
+  --selection-paper: #ffbd64;
   --ink-body:#b5b9ff; --ink-eyes:#202136;
   --bg: #1a1c20; --panel: #282b30; --text: #e3e5ea; --line: #41454e; --faint: #32353c;
   --muted: #a3a9b5; --accent: #9fb5ff; --accent-soft: #334466;
@@ -14,7 +16,6 @@
 .app[data-theme="Dark"] .drawing-editor.expanded { background: var(--bg); }
 .app[data-theme="Dark"] .code-node pre { color: #222; background: #f6f6f5; filter: invert(.9) hue-rotate(180deg); color-scheme: light; }
 .app[data-theme="Dark"] .code-node select { color: var(--muted); }
-.app[data-theme="Dark"] .prose ::selection { background: #40598d; }
 .app[data-theme="Dark"] .math-render:hover { background: var(--faint); }
 .app .prose blockquote { color: color-mix(in srgb, var(--text) 75%, var(--muted)); }
 .app .block-edit,
