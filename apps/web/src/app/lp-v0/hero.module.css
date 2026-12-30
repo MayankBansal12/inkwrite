@@ -20,7 +20,8 @@
 .intro::before {
   inset:0 0 auto; height:155%;
   background:url("/textures/press.webp") center / 100% 100% no-repeat;
-  mask-image:linear-gradient(black 78%,transparent);
+  /* Blend the printed edge into the canvas exposed by elastic scrolling. */
+  mask-image:linear-gradient(transparent,black 36px,black 78%,transparent);
 }
 .intro::after {
   top:69%;left:88%;width:min(20vw,344px);aspect-ratio:1;
@@ -32,7 +33,7 @@
 [data-look=dusk] .hero h1 .wet {fill:#ffb055}
 [data-look=dusk] .intro::before {
   height:115%;background-image:url("/textures/dusk.webp");
-  mask-image:linear-gradient(black 89%,transparent);
+  mask-image:linear-gradient(transparent,black 36px,black 89%,transparent);
 }
 [data-look=dusk] .intro::after {display:none}
 [data-look=dusk] .cast {filter:drop-shadow(0 0 2px #ffdda8) drop-shadow(0 4px 6px #30172d66)}

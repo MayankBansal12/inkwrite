@@ -2,6 +2,32 @@ import { expect, test } from "@playwright/test";
 
 test.use({ timezoneId: "Asia/Kolkata", reducedMotion: "reduce" });
 
+for (const width of [390, 1440]) {
+	test(`the overscroll canvas matches both ends of each edition at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 844 });
+		await page.goto("/");
+		const canvas = async (color: string) => {
+			await expect(page.locator("html")).toHaveCSS("background-color", color);
+			await expect(page.locator("body")).toHaveCSS("background-color", color);
+		};
+		const midnight = "rgb(16, 14, 32)";
+		const paper = "rgb(251, 241, 218)";
+		const coast = "rgb(24, 34, 96)";
+		await canvas(midnight);
+		await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+		await expect(page.locator("#footer small")).toBeInViewport();
+		await canvas(midnight);
+		await page.evaluate(() => scrollTo(0, 0));
+		await page.getByRole("button", { name: "Switch to day mode" }).click();
+		await canvas(paper);
+		await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+		await expect(page.locator("#footer small")).toBeInViewport();
+		await canvas(coast);
+		await page.evaluate(() => scrollTo(0, 0));
+		await canvas(paper);
+	});
+}
+
 for (const time of ["05:59", "12:00", "17:59"]) {
 	test(`night stays the default at ${time} local time`, async ({ page }) => {
 		await page.clock.install({ time: new Date(`2026-12-28T${time}:00+05:30`) });

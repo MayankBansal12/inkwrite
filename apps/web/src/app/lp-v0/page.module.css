@@ -1,3 +1,9 @@
+/* Elastic scrolling reveals the document canvas beyond the artwork. */
+:root:has(.page) { background-color:#100e20; }
+:root:has(.page[data-look=press]) { background-color:#fbf1da; }
+:root:has(.page[data-look=press][data-near-footer]) { background-color:#182260; }
+body:has(.page) { background-color:inherit; }
+
 .page {
   --lift:0 2px 3px #52301c18, 0 9px 22px -8px #6d3f243a, 0 26px 52px -25px #51311f3d;
   --measure:920px;

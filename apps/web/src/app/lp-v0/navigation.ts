@@ -47,7 +47,14 @@ export function followScroll() {
   if (header.stopFollowing) return header.stopFollowing;
 
   // Clamp elastic overscroll and ignore a few pixels of trackpad rebound.
-  const position = () => Math.max(0, Math.min(scrollY, document.documentElement.scrollHeight - innerHeight));
+  const page = document.getElementById("top");
+  const position = () => {
+    const end = document.documentElement.scrollHeight - innerHeight;
+    // The day edition starts on paper and ends in indigo. Switch the canvas
+    // before reaching the coast, while it is still covered by the artwork.
+    page?.toggleAttribute("data-near-footer", scrollY > 0 && end - scrollY < innerHeight);
+    return Math.max(0, Math.min(scrollY, end));
+  };
   let last = position();
   let rise = 0;
   const show = (visible: boolean) => {
