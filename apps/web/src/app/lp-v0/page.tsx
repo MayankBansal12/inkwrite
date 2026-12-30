@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { RestingPage } from "./RestingPage";
 // Each client island in its own chunk (Islands.tsx), each inside a Guard from
 // a module of its own (Guard.tsx), so a failed island chunk is caught outside it.
-import { Header, Hero, YourTurn, Player, Together, Rewind, AskInk, Ending, Ambient, Entrances } from "./Islands";
+import { Header, Hero, YourTurn, Player, Together, Rewind, AskInk, Ambient, Entrances } from "./Islands";
 import { Guard, InlineFonts } from "./Guard";
 import { firstScript, penScript } from "./pen";
 // The islands' styles, imported here too so they ship in the page's own
@@ -42,7 +42,7 @@ const loadFaces = 'var g={};document.fonts.forEach(function(f){if(f.family=="DM 
 
 export default function LandingPage() {
   return (
-    <div className={styles.page} id="top" suppressHydrationWarning>
+    <div className={styles.page} id="top" data-look="dusk" suppressHydrationWarning>
       <InlineFonts />
       {/* Data-URI faces still load asynchronously on first use, a few tasks
           behind, so without this the first frame sets the hero in a fallback
@@ -110,7 +110,6 @@ export default function LandingPage() {
           </div>
         </section>
         <Plans />
-        <Guard find="#why"><Ending /></Guard>
         <Guard find="#your-turn"><YourTurn /></Guard>
       </main>
       <Guard find="#top > footer"><Footer /></Guard>

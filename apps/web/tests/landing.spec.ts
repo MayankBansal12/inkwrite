@@ -338,6 +338,7 @@ test("without JavaScript every scene shows its finished page", async ({ browser 
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
   await page.goto("/lp-v0");
+  await expect(page.locator("#top")).toHaveAttribute("data-look", "dusk");
   await expect(page.locator("#together-player").getByText("Try again at showtime.")).toBeVisible();
   await expect(page.locator("#rewind-player").getByText("With a full house, it lasted 1.2 seconds.")).toBeVisible();
   await expect(page.locator("#ask-ink-player .ai-removed")).toHaveCount(2);
@@ -536,7 +537,7 @@ for (const width of [1440, 768, 390, 320]) {
     const night = page.getByRole("button", { name: "Switch to night mode" });
     await expect(night).toBeVisible();
     await expect(page.locator("#sketch")).toContainText("Type /draw to sketch");
-    await expect(page.getByRole("heading", { name: "why I made this" })).toBeVisible();
+    await expect(page.locator("#faq + #your-turn")).toHaveCount(1);
     const checkLayout = async () => {
       await page.evaluate(() => document.fonts.ready);
       const edges = await page.locator("#sketch-player, #diagram-player, #together-player, #rewind-player, #ask-ink-player, #draft-page").evaluateAll(cards =>

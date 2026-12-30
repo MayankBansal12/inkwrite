@@ -91,9 +91,6 @@ const server = typeof window === "undefined";
 export const YourTurn = island(server ? (require("./Ending") as typeof import("./Ending")).YourTurn
   : lazy(() => import("./Ending").then(m => ({ default: m.YourTurn })).catch(never)),
   all("#your-turn"), () => "draft");
-export const Ending = island(server ? (require("./Ending") as typeof import("./Ending")).Ending
-  : lazy(() => import("./Ending").then(m => ({ default: m.Ending })).catch(never)),
-  all("#why"), () => "ending");
 export const Player = island<PlayerProps>(server ? (require("./Player") as typeof import("./Player")).Player
   : lazy(() => import("./Player").then(m => ({ default: m.Player })).catch(never)),
   all("#diagram-player"), () => "diagram");

@@ -45,21 +45,18 @@
 
 .moment[id=rewind] { --from:#625679; --to:#343965; }
 .moment[id=ask-ink] { --from:#343965; --to:#2b2a52; }
-.moment[id=why] {
-  --from:#f8ebcf; --to:#fbf1da; --dots:#263c8a24;
-  color:var(--body);
-}
-[data-look=press] .moment[id=why] {
-  --shore:clamp(132px,14vw,240px);
+[data-look=press] .moment[id=faq] {
+  --shore:clamp(100px,11vw,190px);
   padding-bottom:calc(var(--space) + var(--shore));
   background:linear-gradient(var(--from),var(--to) calc(100% - 12px),#344583 calc(100% - 2px));
 }
-[data-look=press] .moment[id=why]::after {
+[data-look=press] .moment[id=faq]::after {
   content:"";
   position:absolute;
   pointer-events:none;
   inset:auto 0 0;
   height:var(--shore);
+  z-index:-1;
   background:linear-gradient(transparent 60%,#344583),url(/textures/press.webp) center 72% / 100% 210% no-repeat;
   mask-image:linear-gradient(transparent,black 35%);
 }
@@ -82,15 +79,9 @@
 }
 [data-look=dusk] .moment[id=rewind] { --from:#35304d; --to:#203451; }
 [data-look=dusk] .moment[id=ask-ink] { --from:#203451; --to:#222344; }
-[data-look=dusk] .moment[id=why] {
-  --from:#171932; --to:#16152a; --dots:#d7c0ff22;
-  color:#fff4da;
-  padding-bottom:var(--space);
-  background:linear-gradient(var(--from),#26203c,var(--to));
-}
 [data-look=dusk] .moment[id=pricing] { --from:#222344; --to:#312242; background:linear-gradient(var(--from),var(--to)); }
 [data-look=dusk] .moment[id=faq] { --from:#312242; --to:#171932; color:#fff4da; }
-[data-look=dusk] .moment[id=your-turn] { --from:#16152a; --to:var(--midnight); background:linear-gradient(var(--from),var(--to)); color:#fff4da; }
+[data-look=dusk] .moment[id=your-turn] { --from:#171932; --to:var(--midnight); background:linear-gradient(var(--from),var(--to)); color:#fff4da; }
 
 :is(.moment,.feature) > h2, :is(.moment,.feature) > p { max-width:100%; margin:0; }
 :is(.moment,.feature) > h2 {

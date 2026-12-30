@@ -80,7 +80,7 @@ function DeskInk() {
     <Character />
   </div>;
 }
-// Entrances marks direct children before these two islands hydrate.
+// Entrances marks direct children before this island hydrates.
 export function YourTurn() {
   return (
     <section id="your-turn" className={moment.moment} suppressHydrationWarning>
@@ -88,21 +88,6 @@ export function YourTurn() {
       <h2 suppressHydrationWarning>your turn</h2>
       <p suppressHydrationWarning>Write or sketch here. Your draft stays in this browser.</p>
       <div suppressHydrationWarning className={turn.turn}><DeskInk /><Takeaway /></div>
-    </section>
-  );
-}
-
-export function Ending() {
-  return (
-    <section id="why" className={moment.moment} suppressHydrationWarning>
-      <Ambient band="note" />
-      <h2 suppressHydrationWarning>why I made this</h2>
-      <div className={styles.note} suppressHydrationWarning>
-        <p>I love writing. But I kept opening a blank document, staring at it and closing it again.</p>
-        <p>On paper, I can start with a sketch, draw an arrow to the part I don’t understand and write a question next to it. The first sentence usually comes a little later.</p>
-        <p>I made inkwrite so I could start that way here, too.</p>
-        <a href="https://github.com/MayankBansal12">Mayank</a>
-      </div>
     </section>
   );
 }

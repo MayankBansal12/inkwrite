@@ -11,5 +11,5 @@ function subscribe(update: () => void) {
 export function useProductTheme() {
   return useSyncExternalStore(subscribe,
     () => document.getElementById("top")?.dataset.look === "dusk" ? "Dark" : "Light",
-    () => "Light");
+    () => "Dark");
 }

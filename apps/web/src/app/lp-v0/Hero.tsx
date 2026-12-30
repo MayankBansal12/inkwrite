@@ -14,20 +14,11 @@ function Plane() {
   useEffect(() => {
     const page = document.getElementById("top");
     if (!page) return;
-    let timer: number;
-    const sync = () => {
-      window.clearTimeout(timer);
-      page.dataset.look = edition();
-      const now = new Date();
-      timer = window.setTimeout(sync, 60000 - now.getSeconds() * 1000 - now.getMilliseconds());
-    }
+    const sync = () => { page.dataset.look = edition(); };
     sync();
-    document.addEventListener("visibilitychange", sync);
     window.addEventListener("pageshow", sync);
     window.addEventListener("popstate", sync);
     return () => {
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", sync);
       window.removeEventListener("pageshow", sync);
       window.removeEventListener("popstate", sync);
     };
