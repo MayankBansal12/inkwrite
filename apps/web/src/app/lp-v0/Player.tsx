@@ -3,43 +3,34 @@
 import dynamic from "next/dynamic";
 import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { JSONContent } from "@tiptap/react";
-import { Copy, PencilLine } from "lucide-react";
-import { model } from "./model";
 import { page } from "./recording";
-import { useTransport } from "./transport";
+import { useDemo } from "./arrival";
+import { Playback } from "./Playback";
 import { soon } from "./soon";
 import styles from "./player.module.css";
 
 const WritingPage=memo(dynamic(()=>import("./WritingPage").catch(()=>()=>null),{ssr:false}));
 const key="wavmo.v1.hall";
 
-function occupancy(time:number) {
-  // Settle halfway so the reader can try either end of the range.
-  const t=Math.max(0, Math.min(1,(time-360)/2700));
-  return Math.round(25*(1-Math.cos(t*Math.PI)));
+// Ease from empty to full and back, holding each reading long enough to read.
+// Only wake when the next seat changes colour.
+const fill = Array.from({length:101}, (_, i) => 650 + Math.round(3200 * Math.acos(1-i/50) / Math.PI));
+const cues = [...fill, ...fill.map(t => t + 5000)];
+function occupancy(time:number | null) {
+  if (time===null) return 50;
+  const seats = Math.max(0, fill.indexOf(time % 5000));
+  return time < 5000 ? seats : 100-seats;
 }
 
 export function Player({children}:{children:ReactNode}) {
   const root=useRef<HTMLDivElement>(null);
-  const [moved,setMoved]=useState(false);
-  const [copied,setCopied]=useState("");
-  useEffect(()=>{
-    if(!copied) return;
-    const timer = window.setTimeout(()=>setCopied(""),3000);
-    return ()=>window.clearTimeout(timer);
-  },[copied]);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(model);
-      setCopied("Copied HTML");
-    } catch { setCopied("Use Edit HTML to copy"); }
-  }
   const [live,setLive]=useState(false);
   const [painted,setPainted]=useState(false);
-  const {time,ready,onReady,resting}=useTransport(root,live || painted,live || moved);
+  const [mounted,setMounted]=useState(false);
+  const ready=useCallback(()=>setMounted(true),[]);
+  const resting=!mounted || (!painted && !live);
+  const demo=useDemo(root,cues,10000,!resting);
   const [restored,setRestored]=useState<JSONContent>();
-  // The editor loads after the page, once near or idle; until
-  // then the resting HTML stands in. A restored draft needs it at once.
   const [wanted,setWanted]=useState(false);
   useEffect(()=>{
     if(root.current) return soon(root.current,()=>setWanted(true));
@@ -58,14 +49,13 @@ export function Player({children}:{children:ReactNode}) {
     } catch {}
   },[]);
 
+  const {takeOver}=demo;
   useEffect(()=>{
     function receive(event:MessageEvent) {
       const win=root.current?.querySelector("iframe")?.contentWindow;
       if (!win || event.source!==win) return;
       if (event.data?.hallDrag) {
-        // The iframe already owns the pointer and ignores any queued clock
-        // messages once the visitor has grabbed the range input.
-        setMoved(true);
+        takeOver();
       } else if (event.data?.hallReady) {
         hall.current=win;
         setPainted(true);
@@ -73,17 +63,17 @@ export function Player({children}:{children:ReactNode}) {
     }
     window.addEventListener("message",receive);
     return ()=>window.removeEventListener("message",receive);
-  },[]);
+  },[takeOver]);
   useEffect(()=>{
-    hall.current?.postMessage({occupancy:occupancy(time)},"*");
-  },[time,live,painted]);
+    if (demo.state!=="manual" && !resting) {
+      hall.current?.postMessage({occupancy:occupancy(demo.time)},"*");
+    }
+  },[demo.time,demo.state,resting]);
 
-  // Entrances may have marked this card before its island hydrates.
-  return <div ref={root} suppressHydrationWarning className={styles.player} id="diagram-player" data-id="diagram" data-time={time}
-    data-live={live} data-resting={resting} data-ready={ready}>
+  return <div ref={root} suppressHydrationWarning className={styles.player} id="diagram-player" data-id="diagram"
+    data-live={live} data-resting={resting}>
     <div className={styles.card} onFocusCapture={event=>{
-      // The HTML block focuses its source below a tall preview. Reveal
-      // the field inside the document, then account for a short viewport.
+      if(event.target.matches(".prose")) setLive(true);
       const source=event.target.closest(".html-editor");
       const pane=source?.closest(".write-pane");
       if (!source || !pane) return;
@@ -96,14 +86,10 @@ export function Player({children}:{children:ReactNode}) {
     }}>
       <div className={styles.sheet}>
         <div data-rest hidden={!resting}>{children}</div>
-        {(wanted || live) && <WritingPage key={restored?"restored":"original"} doc={page} live={live} ready={onReady}
-          interactive={live || !resting} restored={restored} save={save}/>}
+        {(wanted || live) && <WritingPage key={restored?"restored":"original"} doc={restored ?? page}
+          ready={ready} interactive={!resting} save={save}/>}
       </div>
     </div>
-
-    {!live && <div className={styles.actions}>
-      <button type="button" className={styles.try} onClick={copy}><Copy size={15}/>{copied || "copy HTML"}</button>
-      <button type="button" className={styles.try} disabled={!ready} onClick={()=>setLive(true)}><PencilLine size={15}/>edit this page</button>
-    </div>}
+    <Playback demo={demo} name="diagram" onResume={() => hall.current?.postMessage({resume:true},"*")}/>
   </div>;
 }

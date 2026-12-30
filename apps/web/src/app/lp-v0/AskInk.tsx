@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowUp, RotateCcw, Undo2, X } from "lucide-react";
+import { ArrowUp, Undo2, X } from "lucide-react";
 import { ReviewControls } from "@/editor/ReviewControls";
 import "@/editor/workspace.css";
 import "@/editor/conversation.css";
@@ -33,13 +33,13 @@ export function AskInk() {
   const root = useRef<HTMLDivElement>(null);
   const theme = useProductTheme();
   const bar = useRef<HTMLElement>(null);
-  const [expanded,expand] = useState(false);
+  const [expanded,expand] = useState<boolean>();
   const composer = useRef<HTMLTextAreaElement>(null);
   const [refined, setRefined] = useState(false);
   const [mode,setMode] = useState<"Proposed" | "Original">("Proposed");
   const [chat,setChat] = useState<boolean>();
   const [review, setReview] = useState<{choices: Choice[]; past: Choice[][]; active: number}>();
-  const demo = useDemo(root, cues, 9400, 5200);
+  const demo = useDemo(root, cues, 11600);
   const clock = demo.state === "manual" ? 5200 : demo.time ?? 5200;
   const shown = clock < 4750 ? 0 : 2;
   const prompt = request.slice(0, Math.max(0, 1 + Math.floor((clock-250)/42)));
@@ -88,11 +88,12 @@ export function AskInk() {
     setChat(undefined);
     settle([choices[0],"rejected"]);
   }
-  function startOver() {
+  function resume() {
     setRefined(false);
-    expand(false);
-    setReview({choices:undecided, past:[], active:0});
-    bar.current?.focus({ preventScroll: true });
+    expand(undefined);
+    setReview(undefined);
+    setMode("Proposed");
+    setChat(undefined);
   }
 
   function change(i: number) {
@@ -113,19 +114,14 @@ export function AskInk() {
   return <div ref={root} id="ask-ink-player" suppressHydrationWarning className={styles.frame} data-theme={theme}>
     <div className={styles.workspace} data-chat={chat} data-question={shown===0}>
       <div className={styles.writer}>
-        <div className={styles.bar}>
-          <button type="button" className="cloud-button" onClick={() => setChat(chat===undefined ? matchMedia("(max-width:900px)").matches : !chat)}><Ink size={18}/>Ask Ink</button>
-          <span>Sound check</span>
-        </div>
         <div className="review-slot">
           {shown>0 && (open.length ? <ReviewControls bar={bar} active={{text:was,replacement:now}} busy={false}
             index={open.indexOf(active)} count={open.length} firstDraft={false} mode={mode} setMode={setMode}
-            expanded={expanded || (demo.state==="playing" && clock>=5600)} expand={expand} jump={jump} finish={finish}
+            expanded={expanded ?? (played>=5600)} expand={expand} jump={jump} finish={finish}
             refine={refine} undoDecision={past.length ? undo : undefined}/> :
             <section className={styles.result} tabIndex={-1} ref={bar}>
               <output>{outcome(choices)}</output>
               <button type="button" className="cloud-button" onClick={undo}><Undo2 size={15}/>Undo</button>
-              <button type="button" className="cloud-button" onClick={startOver}><RotateCcw size={15}/>Start over</button>
             </section>)}
         </div>
         <article className={`prose ${styles.draft}`}>
@@ -155,6 +151,6 @@ export function AskInk() {
         <button type="button" className={styles.back} onClick={() => setChat(false)}>Back to document</button>
       </aside>
     </div>
-    <Playback demo={demo} name="Ask Ink"/>
+    <Playback demo={demo} name="Ask Ink" onResume={resume}/>
   </div>;
 }

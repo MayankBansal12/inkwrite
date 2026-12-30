@@ -112,8 +112,10 @@ draw();
 export const playback = `<script>
 let held = false;
 addEventListener('message', event => {
+  if (event.source!==parent) return;
+  if (event.data?.resume) held = false;
   const value = event.data?.occupancy;
-  if (held || event.source!==parent || !Number.isFinite(value)) return;
+  if (held || !Number.isFinite(value)) return;
   slider.value = value;
   draw();
 });
@@ -121,6 +123,7 @@ function take() {
   held = true;
   parent.postMessage({hallDrag:true}, '*');
 }
+slider.addEventListener('focus',take);
 slider.addEventListener('pointerdown',take);
 slider.addEventListener('input',take);
 parent.postMessage({hallReady:true}, '*');

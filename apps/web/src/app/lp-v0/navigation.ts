@@ -19,10 +19,6 @@ export function goTo(id:string) {
   function finish() {
     cancel?.();
     window.dispatchEvent(new Event("navigation-settled"));
-    const box=target.getBoundingClientRect();
-    if(player && box.bottom>0 && box.top<innerHeight) {
-      player.dispatchEvent(new Event("play-on-arrival"));
-    }
   }
   function arm() {
     window.clearTimeout(settle);

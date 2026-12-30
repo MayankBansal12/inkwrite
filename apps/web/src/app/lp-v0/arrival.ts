@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { navigating } from "./navigation";
 
 // Times are relative to the part of the visit when this card is visible.
@@ -7,11 +7,11 @@ export function typing(text: string, start: number, interval: number) {
   return Array.from(text, (_, i) => start + i * interval);
 }
 
-export function useDemo(root: RefObject<HTMLElement | null>, cues: number[], duration: number, decision?: number) {
+export function useDemo(root: RefObject<HTMLElement | null>, cues: number[], duration: number, ready = true) {
   const [frame, setFrame] = useState<number | null>(null);
-  const [state, setState] = useState<"playing" | "paused" | "manual" | "still" | "waiting" | "done">("still");
+  const [state, setState] = useState<"playing" | "paused" | "manual" | "still">("still");
   const elapsed = useRef(0);
-  const watching = useRef(false);
+  const takeOver = useCallback(() => setState("manual"), []);
 
   useEffect(() => {
     const node = root.current;
@@ -20,7 +20,6 @@ export function useDemo(root: RefObject<HTMLElement | null>, cues: number[], dur
     const media = matchMedia("(prefers-reduced-motion: reduce)");
     const sync = () => {
       elapsed.current = 0;
-      watching.current = false;
       // A change in motion preference must not reset an interrupted edit.
       setState(current => current === "manual" ? current : media.matches ? "still" : "playing");
     };
@@ -29,7 +28,7 @@ export function useDemo(root: RefObject<HTMLElement | null>, cues: number[], dur
       const target = event.target as Element;
       if (target.closest("[data-transport]") || node.hasAttribute("data-illustration")) return;
       if (event.type === "pointerdown" && !target.closest("input, button")) return;
-      setState("manual");
+      takeOver();
     };
     const events = ["pointerdown", "focusin", "keydown", "click"];
     for (const event of events) node.addEventListener(event, take, true);
@@ -38,11 +37,11 @@ export function useDemo(root: RefObject<HTMLElement | null>, cues: number[], dur
       media.removeEventListener("change", sync);
       for (const event of events) node.removeEventListener(event, take, true);
     };
-  }, [root]);
+  }, [root, takeOver]);
 
   useEffect(() => {
     const node = root.current;
-    if (state !== "playing" || !node) return;
+    if (!ready || state !== "playing" || !node) return;
     const section = node.closest<HTMLElement>("[data-feature]");
     let visible = false;
     let started: number | undefined;
@@ -51,20 +50,6 @@ export function useDemo(root: RefObject<HTMLElement | null>, cues: number[], dur
     function tick() {
       const now = performance.now();
       elapsed.current += now - (started ?? now);
-      // Keep the decision on screen until the reader acts or requests the ending.
-      if (decision && !watching.current && elapsed.current >= decision) {
-        elapsed.current = decision;
-        started = undefined;
-        setFrame(cues.indexOf(decision) + 1);
-        setState("waiting");
-        return;
-      }
-      if (decision && elapsed.current >= duration) {
-        started = undefined;
-        setFrame(cues.length);
-        setState("done");
-        return;
-      }
       elapsed.current %= duration;
       started = now;
       const time = elapsed.current;
@@ -104,25 +89,17 @@ export function useDemo(root: RefObject<HTMLElement | null>, cues: number[], dur
       document.removeEventListener("visibilitychange", update);
       window.removeEventListener("navigation-settled", update);
     };
-  }, [root, cues, duration, state, decision]);
+  }, [root, cues, duration, state, ready]);
 
-  const reset = () => {
-    watching.current = false;
-    elapsed.current = 0;
-    setFrame(0);
-    setState(matchMedia("(prefers-reduced-motion: reduce)").matches ? "still" : "playing");
-  };
   const toggle = () => {
     if (state === "playing") setState("paused");
     else {
-      if (state === "waiting") watching.current = true;
-      else if (state !== "paused") {
-        watching.current = false;
+      if (state !== "paused") {
         elapsed.current = 0;
         setFrame(0);
       }
       setState("playing");
     }
   };
-  return { state, toggle, reset, time: frame === null || state === "still" ? null : (cues[frame - 1] ?? 0) };
+  return { state, toggle, takeOver, time: frame === null || state === "still" ? null : (cues[frame - 1] ?? 0) };
 }

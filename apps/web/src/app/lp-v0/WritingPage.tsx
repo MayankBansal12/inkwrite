@@ -10,9 +10,9 @@ const preview = (html: string) => html === model ? html + playback : html;
 const start = { head: 1, scroll: 0 };
 const noop = () => {};
 
-export default function WritingPage({ doc, live, ready, interactive, restored, save }: {
-  restored?:JSONContent; save:(doc:JSONContent)=>void;
-  doc: JSONContent; interactive:boolean; live:boolean; ready:()=>void;
+export default function WritingPage({ doc, focus = false, ready, interactive = true, save }: {
+  focus?:boolean; save:(doc:JSONContent)=>void;
+  doc: JSONContent; interactive?:boolean; ready:()=>void;
 }) {
   const instance = useRef<Instance | null>(null);
   useLayoutEffect(() => {
@@ -23,24 +23,21 @@ export default function WritingPage({ doc, live, ready, interactive, restored, s
         pending = requestAnimationFrame(connect);
         return;
       }
-      editor.setEditable(live, false);
-      if (live && !restored && document.activeElement!==editor.view.dom.querySelector("iframe")) {
+      if (focus) {
         const selection = TextSelection.atEnd(editor.state.doc);
         editor.view.dispatch(editor.state.tr.setSelection(selection));
         editor.view.focus();
       }
       ready();
     }
-    // The editor already exists when “edit this page” is clicked. Hand it
-    // focus during that commit so the next keystroke cannot land on body.
     connect();
     return () => cancelAnimationFrame(pending);
-  }, [live, ready, restored]);
+  }, [focus, ready]);
 
   return (
-    <div className="app" inert={!live && !interactive}>
+    <div className="app" inert={!interactive}>
       <EmbedPreview.Provider value={preview}>
-        <Editor instance={instance} initial={restored ?? doc} onChange={live ? save : noop} resumeAt={start} active
+        <Editor instance={instance} initial={doc} onChange={save} resumeAt={start} active
           pinned={false} focus={false} outline={false} closeOutline={noop}
           search={false} closeSearch={noop} find={noop} showSample={noop} slashFirst={slashFirst} />
       </EmbedPreview.Provider>

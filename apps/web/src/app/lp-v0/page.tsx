@@ -82,7 +82,7 @@ export default function LandingPage() {
           <Guard find='[data-ambient="late"]'><Ambient band="late" /></Guard>
           <div className={moment.feature}>
             <h2>bring a model to life</h2>
-            <p>Fill the hall and watch the echo fade. Copy the model into any /html block.</p>
+            <p>With /html, a diagram can respond to your readers. Move the slider to fill the hall.</p>
             <Guard find="#diagram-player"><Player><RestingPage /></Player></Guard>
           </div>
         </section>

@@ -115,11 +115,10 @@
   :is(.moment,.feature) > h2 + p { font-size:17px; line-height:25px; }
   .moment::before { opacity:.45; }
 }
-[data-look=press] .moment[id=sketch] { --transport:#23265f; }
+[data-look=press] .moment:is([id=sketch],[id=diagram]) { --transport:#23265f; }
 /* Give the transport beneath a card room without changing the spacing
    between the end of one demonstration and the next title. */
 .moment[data-feature] { padding-block:24px 72px; }
-.moment[id=diagram] { padding-bottom:24px; }
 .moment[id=sketch], .moment[id=rewind] { overflow:clip; }
 .moment[id=your-turn] > [data-ambient] { mask-image:linear-gradient(transparent,#000 25% 54%,transparent 96%); }
 

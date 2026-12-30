@@ -15,8 +15,9 @@
   border-radius:18px;
   box-shadow:var(--lift);
 }
-.frame .history, .closed { flex-direction:column; height:548px; background:var(--panel); }
-.frame .history:has(:global(.rewind)) { height:548px; }
+.frame .history, .closed { flex-direction:column; background:var(--panel); }
+.frame .history:has(:global(.rewind)), .frame .closed[data-guided=true] { height:548px; }
+.frame .closed[data-guided=true] .draft { margin-block:auto; }
 .frame .history nav { scrollbar-width:thin; }
 .frame .history footer { scroll-margin-block:84px 12px; }
 @media(max-width:820px) {
@@ -52,11 +53,10 @@
 .frame .draft p { margin:0 0 12px; }
 .workspace { min-height:396px; position:relative; }
 .writer { flex:1; min-width:0; }
-.bar { display:flex; gap:16px; align-items:center; margin:12px; font-size:14px; font-weight:550; }
-.bar button { border-radius:14px; }
 .workspace :global(.desk-chat) { width:34%; position:static; z-index:auto; }
-.workspace[data-chat=false] :global(.desk-chat), .back { display:none; }
-.workspace :global(.review-slot) { min-height:66px; }
+.back { display:none; }
+@media(min-width:901px) { .workspace :global(.desk-chat header button) { display:none; } }
+.workspace :global(.review-slot) { min-height:76px; padding-top:10px; }
 .frame .change {
   display:inline; white-space:normal; padding:0; border:none; background:none;
   text-align:inherit; vertical-align:baseline;
@@ -80,11 +80,11 @@
 @media(max-width:770px) {
   .frame .draft { font-size:16px; padding:16px 20px; }
   .frame .draft h3 { font-size:21px; margin-bottom:10px; }
-  .frame .history:has(:global(.rewind)) { height:622px; }
+  .frame .history:has(:global(.rewind)), .frame .closed[data-guided=true] { height:622px; }
   .workspace { min-height:450px; }
 }
 @media(max-width:370px) {
-  .frame .history:has(:global(.rewind)) { height:692px; }
+  .frame .history:has(:global(.rewind)), .frame .closed[data-guided=true] { height:692px; }
   .frame .history footer button { padding-inline:8px; font-size:13px; }
 }
 @media(prefers-reduced-motion:no-preference) {
@@ -106,9 +106,9 @@
   .workspace :global(.desk-chat) { width:35%; }
 }
 @media(max-width:700px) {
-  .frame .history:has(:global(.rewind)) { height:590px; }
+  .frame .history:has(:global(.rewind)), .frame .closed[data-guided=true] { height:590px; }
   .frame .history :global(.cloud-version) { min-height:54px; padding:6px 9px; }
 }
 @media(max-width:370px) {
-  .frame .history:has(:global(.rewind)) { height:640px; }
+  .frame .history:has(:global(.rewind)), .frame .closed[data-guided=true] { height:640px; }
 }

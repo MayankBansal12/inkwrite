@@ -173,12 +173,9 @@ test("rewind returns to the edited draft and retains the earlier version", async
   await expect(card.getByRole("navigation", {name:"Saved versions"})).toBeVisible();
   const lost = card.getByText("With a full house, it lasted 1.2 seconds.");
   const slider = card.getByRole("slider");
-  // Hold one stop before Parth's result so finding it is up to the visitor.
-  await expect(slider).toHaveValue("4", { timeout: 10000 });
-  await expect(lost).toHaveCount(0);
-  await expect(card.getByRole("button",{name:"watch the restore"})).toBeVisible();
-  await page.waitForTimeout(1600);
-  await expect(slider).toHaveValue("4");
+  await expect(card.getByRole("button", {name:"Latest"})).toBeEnabled({timeout:12000});
+  await card.getByRole("button",{name:"Pause Rewind demo"}).click();
+  await expect(card.getByRole("button",{name:"Play Rewind demo"})).toBeVisible();
   await card.getByRole("button", { name: "Latest" }).click();
   await expect(card).toContainText("The echo faded faster.");
   await expect(lost).toHaveCount(0);
@@ -199,7 +196,7 @@ test("rewind returns to the edited draft and retains the earlier version", async
   await card.getByRole("button",{name:"Restore for everyone"}).click();
   await expect(card.locator(".prose")).toBeFocused();
   await expect(card.getByRole("status")).toHaveText("Restored Parth’s 4:31 pm draft.");
-  await expect(card.getByText("reset demo")).toBeVisible();
+  await expect(card.getByRole("button",{name:"Play Rewind demo"})).toBeVisible();
   await expect(lost).toBeVisible();
   await card.getByRole("button", {name:"Version history"}).click();
   await expect(slider).toHaveAttribute("aria-valuetext", /^Version 8 of 8, Just now, Rishi$/);
@@ -207,13 +204,15 @@ test("rewind returns to the edited draft and retains the earlier version", async
   await expect(card).toContainText("The echo faded faster.");
 });
 
-test("resetting Rewind makes its guided restore available again", async ({page}) => {
+test("Rewind loops through the restore without moving the page or taking focus", async ({page}) => {
   const card = await openScene(page, "#rewind-player");
-  await card.getByRole("button",{name:"watch the restore"}).waitFor();
-  await card.getByRole("button",{name:"Restore this version"}).click();
-  await card.getByRole("button",{name:"Restore for everyone"}).click();
-  await card.getByRole("button",{name:"reset demo"}).click();
-  await expect(card.getByRole("button",{name:"watch the restore"})).toBeVisible({timeout:8000});
+  const height = await card.evaluate(node => node.clientHeight);
+  await expect(card.getByText("Restored Parth’s 4:31 pm draft.")).toBeVisible({timeout:12000});
+  await expect(card.getByRole("button",{name:"Pause Rewind demo"})).toBeVisible();
+  expect(await card.evaluate(node => node.clientHeight)).toBe(height);
+  expect(await card.evaluate(node => node.contains(document.activeElement))).toBe(false);
+  await expect(card.getByRole("slider")).toBeVisible({timeout:8000});
+  await expect(card.getByText("reset demo")).toHaveCount(0);
 });
 
 test("rewind restores the version on screen, even during its replay", async ({ page }) => {
@@ -247,7 +246,7 @@ test("rewind restores the version on screen, even during its replay", async ({ p
   await expect(slider).toHaveAttribute("aria-valuetext", /^Version 9 of 9, Just now, Rishi$/);
 });
 
-test("ask ink: take one change, keep the other, undo, and start over", async ({ page }) => {
+test("ask ink: take one change, keep the other, undo, and play again", async ({ page }) => {
   const card = await openScene(page, "#ask-ink-player");
   const paragraph = card.locator(".prose p").last();
   await card.getByRole("button", { name:"Show original" }).click();
@@ -262,8 +261,9 @@ test("ask ink: take one change, keep the other, undo, and start over", async ({ 
   await expect(paragraph.locator(".ai-removed")).toHaveText("Maybe it");
   await card.getByRole("button", { name: "Accept",exact:true }).click();
   await expect(paragraph).toContainText("faster. It was the winter coats.");
-  await card.getByRole("button", { name: "Start over" }).click();
-  await expect(paragraph.locator(".ai-removed")).toHaveCount(2);
+  await expect(card.getByRole("button", {name:/^Ask Ink$|start over/i})).toHaveCount(0);
+  await card.getByRole("button", { name: "Play Ask Ink demo" }).click();
+  await expect(paragraph.locator(".ai-removed")).toHaveCount(2,{timeout:10000});
   await card.getByRole("button", { name: "Discard all" }).click();
   await expect(paragraph).toHaveText(/^Due to the fact that.*Maybe it was the winter coats\.$/);
 });
@@ -274,19 +274,30 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     await page.goto("/lp-v0");
     const card = page.locator("#diagram-player");
     await card.scrollIntoViewIfNeeded();
-    await expect(card).toHaveAttribute("data-time", "3150", { timeout: 30000 });
     await expect(card).toHaveAttribute("data-ready", "true", { timeout: 30000 });
     await expect(card).toHaveAttribute("data-resting", "false");
     const model = card.frameLocator("iframe");
     const slider = model.getByRole("slider",{name:"Audience"});
-    await expect(slider).toHaveValue("50",{timeout:15000});
-    await expect(model.locator("use.full")).toHaveCount(50);
+    if (reducedMotion==="reduce") {
+      await expect(slider).toHaveValue("50");
+      await expect(model.locator("use.full")).toHaveCount(50);
+    } else {
+      await expect(slider).toHaveValue("100",{timeout:10000});
+      await card.getByRole("button",{ name:"Pause diagram demo" }).click();
+      const frozen = await slider.inputValue();
+      await page.waitForTimeout(2100);
+      await expect(slider).toHaveValue(frozen);
+      await card.getByRole("button",{ name:"Play diagram demo" }).click();
+      await expect(slider).toHaveValue("0",{timeout:9000});
+    }
     await slider.press("End");
-    await expect(card.getByRole("button", { name: "edit this page" })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Play diagram demo" })).toBeVisible();
     await expect(model.locator("#echo")).toHaveText("1.2 s");
     await expect(slider).toHaveAttribute("aria-valuetext", /100 seats filled, 1.2 seconds/);
     await page.keyboard.press("Home");
     await expect(model.locator("#echo")).toHaveText("2.4 s");
+    await card.getByRole("button",{ name:"Play diagram demo" }).click();
+    await expect(slider).toHaveValue("100",{timeout:10000});
   });
 }
 
@@ -294,8 +305,7 @@ test("the diagram accepts the first keystroke after edit and restores the text o
   await page.goto("/");
   const card = page.locator("#diagram-player");
   await card.scrollIntoViewIfNeeded();
-  await expect(card).toHaveAttribute("data-time", "3150", { timeout: 30000 });
-  await card.getByRole("button", { name: "edit this page" }).click();
+  await card.locator(".prose h3").click();
   await page.keyboard.type("Checking the margin.");
   await expect(card.locator(".prose")).toContainText("Checking the margin.");
   await page.reload();
@@ -303,7 +313,7 @@ test("the diagram accepts the first keystroke after edit and restores the text o
   await expect(card.locator(".prose")).toContainText("Checking the margin.");
 });
 
-test("the diagram leaves space for the edit button on a phone", async ({ page }) => {
+test("the diagram leaves room for just the playback control on a phone", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const diagram = page.locator("#diagram-player");
@@ -311,11 +321,12 @@ test("the diagram leaves space for the edit button on a phone", async ({ page })
     await page.setViewportSize({ width, height: 844 });
     await diagram.scrollIntoViewIfNeeded();
     await expect(diagram.locator("[data-rest]")).toBeHidden();
-    const edit = diagram.getByRole("button", { name: "edit this page" });
-    await expect(edit).toBeVisible();
+    const play = diagram.getByRole("button", { name: "Play diagram demo" });
+    await expect(play).toBeVisible();
+    await expect(diagram.getByRole("button",{ name:/edit this page|copy HTML/i })).toHaveCount(0);
     await expect.poll(async () => {
       const frame = await diagram.locator("iframe").boundingBox();
-      const button = await edit.boundingBox();
+      const button = await play.boundingBox();
       return frame && button && button.y - (frame.y + frame.height);
     }).toBeGreaterThanOrEqual(8);
   }
@@ -647,22 +658,20 @@ test("a visitor can pause and resume the drawing in mid-stroke", async ({page}) 
 
 test("Ink's playback makes real decisions that a visitor can undo", async ({page}) => {
   const card = await openScene(page, "#ask-ink-player");
-  const watch = card.getByRole("button", {name:"watch both edits"});
-  await expect(watch).toBeVisible({timeout:12000});
-  await page.waitForTimeout(1800);
-  await expect(card.locator(".ai-removed")).toHaveCount(2);
-  await watch.click();
-  await expect(card.getByRole("button",{name:"Start over"})).toBeVisible({timeout:14000});
-  await card.getByRole("button",{name:"Undo"}).click();
+  await expect(card.getByRole("button",{name:"Undo",exact:true})).toBeVisible({timeout:15000});
+  await expect(card.getByRole("button",{name:"Pause Ask Ink demo"})).toBeVisible();
+  await expect(card.locator(".ai-removed")).toHaveCount(2,{timeout:11000});
+  await expect(card.getByRole("button",{name:"Undo",exact:true})).toBeVisible({timeout:8000});
+  await card.getByRole("button",{name:"Undo",exact:true}).click();
   await expect(card.locator(".ai-removed")).toHaveText("Maybe it");
   await card.getByRole("button",{name:"Accept",exact:true}).click();
   await expect(card.getByRole("status")).toContainText("Both changes are in");
 });
 
-test("reduced motion leaves all four demos at a useful still until explicitly played", async ({page}) => {
+test("reduced motion leaves all five demos at a useful still until explicitly played", async ({page}) => {
   await page.emulateMedia({reducedMotion:"reduce"});
   await page.goto("/");
-  for (const id of ["sketch","together","rewind","ask-ink"]) {
+  for (const id of ["sketch","diagram","together","rewind","ask-ink"]) {
     const card=page.locator(`#${id}-player`);
     await card.scrollIntoViewIfNeeded();
     await expect(card).toHaveAttribute("data-ready","true");
@@ -762,10 +771,11 @@ test("the model can be reused in a fresh HTML block",async ({page,context})=>{
   await page.goto("/");
   const card=page.locator("#diagram-player");
   await card.scrollIntoViewIfNeeded();
-  await card.getByRole("button",{name:"copy HTML"}).click();
-  await expect(card.getByText("Copied HTML")).toBeVisible();
+  await card.locator(".prose h3").click();
+  await card.getByRole("button",{name:"Edit HTML"}).click();
+  await card.getByRole("button",{name:"Copy HTML"}).click();
+  await expect.poll(() => page.evaluate(()=>navigator.clipboard.readText())).toContain("const emptyHall = 2.4");
   const html=await page.evaluate(()=>navigator.clipboard.readText());
-  expect(html).toContain("const emptyHall = 2.4");
   expect(html).not.toMatch(/base64|hallReady|postMessage|hallDrag/);
   await page.goto("/playground?start=blank");
   const doc=page.locator(".prose");
@@ -801,7 +811,7 @@ for (const width of [1440,390]) {
     await page.goto("/");
     const card = page.locator("#diagram-player");
     await card.scrollIntoViewIfNeeded();
-    await card.getByRole("button",{name:"edit this page"}).click();
+    await card.locator(".prose h3").click();
     const edit=card.getByRole("button",{name:"Edit HTML"});
     await expect(edit).toHaveCSS("opacity","1");
     const text=await card.locator(".prose > p").first().boundingBox();

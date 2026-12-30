@@ -15,7 +15,6 @@ import { useProductTheme } from "./useProductTheme";
 import { useDemo } from "./arrival";
 import { Playback } from "./Playback";
 import { people, type Person } from "./people";
-import scene from "./scene.module.css";
 import styles from "./product.module.css";
 
 const WritingPage = dynamic(() => import("./WritingPage"), { ssr:false });
@@ -43,7 +42,7 @@ const afternoon: Version[] = [
 ];
 // Parth's original opening, before the rewrite.
 const found = 3;
-const cues = [780, 1480, 2100, 2650, 3650, 4900];
+const cues = [780, 1480, 2650, 3650, 4900];
 
 function restoredVersion({page, who, time}: Version, id:number): Version {
   const restoredFrom = time === "Just now" ? "an earlier draft" : people[who].name + "’s " + time + " draft";
@@ -53,7 +52,7 @@ function restoredVersion({page, who, time}: Version, id:number): Version {
 export function Rewind() {
   const root = useRef<HTMLDivElement>(null);
   const theme = useProductTheme();
-  const demo = useDemo(root, cues, 5300, 2100);
+  const demo = useDemo(root, cues, 8200);
   const clock = demo.time ?? 3000;
   const [edited, setVersions] = useState<Version[]>();
   const [picked, setIndex] = useState<number>();
@@ -116,14 +115,14 @@ export function Rewind() {
     setLocalDraft(undefined);
     setClosed(true);
   }
-  function resetDemo() {
+  function resume() {
     setVersions(undefined);
     setIndex(undefined);
     setCompare("");
     setShow(false);
     setConfirm(undefined);
     setClosed(undefined);
-    demo.reset();
+    setLocalDraft(undefined);
   }
   function reopen() {
     // Preserve further edits as a new demo version before reopening history.
@@ -141,12 +140,13 @@ export function Rewind() {
     {lines.map(line => <p key={line}>{line}</p>)}
   </article>;
   return <div ref={root} id="rewind-player" suppressHydrationWarning className={styles.frame} data-theme={theme}>
-    {closed ? <div className={styles.closed}>
+    {closed ? <div className={styles.closed} data-guided={!hidden}>
       <div className={styles.returned}>
         {versions[last].restoredFrom && <output><Check size={17}/>Restored {versions[last].restoredFrom}.</output>}
         <button type="button" className="cloud-button" onClick={reopen}><History size={16}/>Version history</button>
       </div>
-      <WritingPage doc={localDraft ?? documentFor(versions[last])} live interactive ready={noop} save={setLocalDraft}/>
+      {hidden ? <WritingPage doc={localDraft ?? documentFor(versions[last])} focus ready={noop} save={setLocalDraft}/>
+        : draft(versions[last].page)}
     </div> : <section className={`cloud-history ${styles.history}`} aria-label="Version history">
       <header>
         <History size={19}/><h2>Version history</h2>
@@ -201,8 +201,6 @@ export function Rewind() {
         </section>
       </div>
     </section>}
-    {closed && demo.state === "manual" && !localDraft ?
-      <button type="button" className={scene.transport} onClick={resetDemo}><RotateCcw size={14}/>reset demo</button> :
-      <Playback demo={demo} name="Rewind"/>}
+    <Playback demo={demo} name="Rewind" onResume={resume}/>
   </div>;
 }

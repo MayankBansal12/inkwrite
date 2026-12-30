@@ -126,6 +126,10 @@ export function Together() {
           : copied === "error" ? "Couldn’t copy the link" : <><Link2 size={16}/>Copy demo link</>}
       </button>
     </div>}
-    <Playback demo={demo} name="collaboration" />
+    <Playback demo={demo} name="collaboration" onResume={() => {
+      setSharing(null);
+      setRole("editor");
+      setCopied(null);
+    }} />
   </div>;
 }
