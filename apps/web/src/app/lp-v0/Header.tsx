@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { followScroll } from "./navigation";
 import { containMenus } from "./menu";
 import { Ink } from "@/components/Ink";
 import { Wordmark, Arrow } from "./Wordmark";
 import styles from "./header.module.css";
 
 export function Header() {
-  const [shown,setShown]=useState(false);
+  useEffect(followScroll, []);
   useEffect(containMenus,[]);
   // Browsers also match :focus-visible after a mouse click in editable text.
   useEffect(()=>{
@@ -22,23 +23,8 @@ export function Header() {
       document.removeEventListener("pointerdown",pointer,true);
     };
   },[]);
-  useEffect(()=>{
-    const hero=document.querySelector("section[aria-labelledby=name]");
-    const turn=document.getElementById("your-turn");
-    if (!hero || !turn) return;
-    const update=()=>{
-      setShown(hero.getBoundingClientRect().bottom <= 70 && turn.getBoundingClientRect().top > 90);
-    }
-    update();
-    window.addEventListener("scroll",update,{passive:true});
-    window.addEventListener("resize",update);
-    return ()=>{
-      window.removeEventListener("scroll",update);
-      window.removeEventListener("resize",update);
-    };
-  },[]);
   return (
-    <header className={styles.header} data-shown={shown} inert={!shown}>
+    <header className={styles.header} data-shown="false" inert suppressHydrationWarning>
       <a href="#top" aria-label="inkwrite home"><Ink size={24}/><Wordmark solid/></a>
       <nav aria-label="About inkwrite">
         <a href="#pricing">pricing</a>

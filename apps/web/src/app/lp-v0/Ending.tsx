@@ -1,6 +1,5 @@
 "use client";
 
-import { Ink } from "@/components/Ink";
 import { Arrow } from "./Wordmark";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -54,17 +53,24 @@ function Takeaway(){
       target.removeEventListener("take-pen",focus);
     };
   },[]);
-  return <>
+  return (
     <div className={`${player.sheet} ${turn.page}`} id="draft-page">
-      <div className={turn.starters}>
-        <button type="button" data-start="" aria-pressed="true" suppressHydrationWarning>a blank page</button>
-        {starterNames.map(name => <button key={name} type="button" data-start={name} aria-pressed="false" suppressHydrationWarning>{starterLabels[name]}</button>)}
+      <div className={turn.starters} role="group" aria-label="Start with an example">
+        <button type="button" data-start="" aria-label="a blank page" aria-pressed="true" suppressHydrationWarning>
+          <span>a </span>blank<span> page</span>
+        </button>
+        {starterNames.map(name => <button key={name} type="button" data-start={name}
+          aria-label={starterLabels[name]} aria-pressed="false" suppressHydrationWarning>
+          <span>{starterLabels[name]}</span><span className={turn.short}>{name}</span>
+        </button>)}
       </div>
-      {!live && <textarea ref={field} className={turn.initial} aria-label="Your draft" placeholder="What’s on your mind?"/>}
+      {!live && <textarea ref={field} className={turn.initial} aria-label="Your draft" placeholder="I keep thinking about…"/>}
       {loaded && <loaded.Draft field={field} instance={instance} shown={live} takeOver={takeOver}/>}
+      <div className={turn.actions}>
+        {loaded && live ? <loaded.Open instance={instance}/> : <button type="button" className={turn.open} disabled>open in inkwrite <span><Arrow/></span></button>}
+      </div>
     </div>
-    {loaded && live ? <loaded.Open instance={instance}/> : <button type="button" className={turn.open} disabled>open in inkwrite <span><Arrow/></span></button>}
-  </>;
+  );
 }
 
 function DeskInk() {
@@ -87,26 +93,16 @@ export function YourTurn() {
 }
 
 export function Ending() {
-  return <>
+  return (
     <section id="why" className={moment.moment} suppressHydrationWarning>
       <Ambient band="note" />
-      <article suppressHydrationWarning className={styles.letter}>
-        <div className={styles.note}>
-          <h2>why I made this</h2>
-          <p>I love writing. But I kept opening an editor, staring at the blank page and closing it again.</p>
-          <p>Sometimes the first thing I have is a question. Sometimes it’s a sketch with an arrow pointing at the part I don’t understand yet.</p>
-          <p>I built inkwrite so I could <mark>start there</mark> and find the words as I went.</p>
-          <a href="https://github.com/MayankBansal12">Mayank</a>
-          <div className={styles.postage} aria-hidden="true">
-            <span><Ink size={42}/>inkwrite</span>
-            <svg viewBox="0 0 142 62" fill="none" stroke="currentColor" strokeWidth="1.5">
-              <circle cx="32" cy="31" r="29"/><circle cx="32" cy="31" r="24"/>
-              <path d="M15 29 49 19 31 44 27 34Z M27 34 49 19 30 36"/>
-              {[19,27,35,43].map(y=><path key={y} d={`M65 ${y} q18 -10 36 0 t36 0`}/>)}
-            </svg>
-          </div>
-        </div>
-      </article>
+      <h2 suppressHydrationWarning>why I made this</h2>
+      <div className={styles.note} suppressHydrationWarning>
+        <p>I love writing. But I kept opening a blank document, staring at it and closing it again.</p>
+        <p>On paper, I can start with a sketch, draw an arrow to the part I don’t understand and write a question next to it. The first sentence usually comes a little later.</p>
+        <p>I made inkwrite so I could start that way here, too.</p>
+        <a href="https://github.com/MayankBansal12">Mayank</a>
+      </div>
     </section>
-  </>;
+  );
 }

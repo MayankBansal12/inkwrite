@@ -572,6 +572,27 @@ for (const width of [1440, 768, 390, 320]) {
   });
 }
 
+for (const width of [390, 1440]) {
+  test(`navigation only appears on the way back up at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width,height:844});
+    await page.goto("/");
+    const header = page.locator("#top > header");
+    await expect(header).toBeHidden();
+    await page.locator("#rewind").evaluate(el => el.scrollIntoView());
+    await expect(header).toBeHidden();
+    await page.mouse.wheel(0,-80);
+    await expect(header).toBeVisible();
+    await page.mouse.wheel(0,80);
+    await expect(header).toBeHidden();
+    await page.evaluate(() => scrollTo(0,document.body.scrollHeight));
+    await expect(header).toBeHidden();
+    await page.mouse.wheel(0,-80);
+    await expect(header).toBeVisible();
+    await page.evaluate(() => scrollTo(0,0));
+    await expect(header).toBeHidden();
+  });
+}
+
 test("the pitch, plans, FAQ and contact details lead to a last hands-on draft", async ({page}) => {
   await page.setViewportSize({width:390, height:844});
   await page.goto("/?look=press");
@@ -581,11 +602,14 @@ test("the pitch, plans, FAQ and contact details lead to a last hands-on draft", 
   await expect(page.locator("main > section:last-of-type")).toHaveId("your-turn");
   const pricing = page.locator("#pricing");
   await page.locator("#together").scrollIntoViewIfNeeded();
-  await page.locator("header").getByRole("link", {name:"pricing"}).click();
+  await page.mouse.wheel(0,-80);
+  await page.locator("#top > header").getByRole("link", {name:"pricing"}).click();
   await expect(pricing).toBeInViewport();
   await expect(pricing.locator("article").first()).toContainText(/free.*one workspace.*up to 3 team members/i);
   await expect(pricing.getByRole("link",{name:"talk to us"})).toHaveAttribute("href",/^mailto:hi@inkwrite\.page/);
-  await page.locator("header").getByRole("link", {name:"questions"}).click();
+  await expect(page.locator("#top > header")).toBeHidden();
+  await page.mouse.wheel(0,-80);
+  await page.locator("#top > header").getByRole("link", {name:"questions"}).click();
   await expect(page.getByRole("heading", {name:"questions", exact:true})).toBeInViewport();
   const first = page.locator("#faq details").first();
   await first.locator("summary").press("Enter");
@@ -796,11 +820,11 @@ for (const width of [1440,390]) {
     await page.goto("/");
     const turn=page.locator("#your-turn");
     await turn.evaluate(el=>el.scrollIntoView({block:"center"}));
-    await turn.getByText("an engineering doc").click();
+    await turn.getByRole("button", {name:"an engineering doc"}).click();
     const doc=turn.locator(".prose");
     await expect(doc.locator("pre")).toBeVisible();
     await expect(doc.locator("p").last()).toBeInViewport({ratio:.99});
-    await turn.getByText("a blank page").click();
+    await turn.getByRole("button", {name:"a blank page"}).click();
     await doc.click();
     await page.keyboard.type("A garden at dusk.");
     await page.keyboard.press("Enter");

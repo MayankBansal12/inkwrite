@@ -41,3 +41,48 @@ export function goTo(id:string) {
   }
   arm();
 }
+
+// Start with the first page paint (pen.ts), so a direction change while the
+// header chunk loads counts too. React adopts the same listener on mount.
+export function followScroll() {
+  const header = document.querySelector<HTMLElement & { stopFollowing?: () => void }>("#top > header");
+  const start = document.querySelector('section[aria-labelledby="name"] a[href^="/playground"]');
+  if (!header || !start) return;
+  if (header.stopFollowing) return header.stopFollowing;
+
+  // Clamp elastic overscroll and ignore a few pixels of trackpad rebound.
+  const position = () => Math.max(0, Math.min(scrollY, document.documentElement.scrollHeight - innerHeight));
+  let last = position();
+  let rise = 0;
+  const show = (visible: boolean) => {
+    if (header.inert === !visible) return;
+    header.inert = !visible;
+    header.dataset.shown = String(visible);
+  };
+  const scroll = () => {
+    const y = position();
+    const delta = last - y;
+    last = y;
+    if (!delta) return;
+    if (delta < 0 || start.getBoundingClientRect().bottom > 0) {
+      rise = 0;
+      show(false);
+    } else {
+      rise += delta;
+      if (rise >= 6) show(true);
+    }
+  };
+  const resize = () => {
+    last = position();
+    rise = 0;
+    if (start.getBoundingClientRect().bottom > 0) show(false);
+  };
+  window.addEventListener("scroll", scroll, { passive: true });
+  window.addEventListener("resize", resize);
+  header.stopFollowing = () => {
+    window.removeEventListener("scroll", scroll);
+    window.removeEventListener("resize", resize);
+    delete header.stopFollowing;
+  };
+  return header.stopFollowing;
+}

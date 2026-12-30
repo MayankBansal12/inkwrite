@@ -14,7 +14,7 @@
   border:1px solid #1d203329;
   border-radius:999px;
   box-shadow:var(--lift);
-  transform:translateY(-12px);
+  transform:translateY(-18px);
   visibility:hidden;
   opacity:0;
 }
@@ -29,7 +29,8 @@
   .header > a:first-child { gap:4px; }
 }
 @media(prefers-reduced-motion:no-preference) {
-  .header { transition:transform 220ms ease-out,opacity 220ms ease-out,visibility 220ms; }
+  .header { transition:transform 160ms ease-out,opacity 140ms ease-out,visibility 160ms; }
+  .header[data-shown=true] { transition:transform 220ms var(--ease-out),opacity 160ms ease-out; }
 }
 .header nav { display:flex; margin-left:auto; margin-right:24px; gap:24px; font:400 17px/44px "Syahi Solid",sans-serif; }
 .header nav a:hover { text-decoration:underline; text-underline-offset:4px; }
