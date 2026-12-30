@@ -69,24 +69,8 @@
 }
 .moment[id=faq] { --from:#f6dbb9; --to:#f8ebcf; color:var(--body); --dots:#25399225; }
 .moment[id=your-turn] {
-  --from:#344583; --to:#1c2974; --dots:#ffeed044;
-}
-[data-look=press] .moment[id=your-turn] {
-  padding-bottom:calc(36px + clamp(150px,14vw,260px));
-  /* Match the paper underneath the flipped texture, including fractional
-     pixels at its edge when the browser composites it on a separate layer. */
-  background:linear-gradient(var(--from),#274ca4 54%,var(--to) calc(100% - 30px),#fbf1da calc(100% - 2px));
-}
-[data-look=press] .moment[id=your-turn]::after {
-  content:"";
-  position:absolute;
-  z-index:-1;
-  inset:auto 0 0;
-  height:clamp(188px,18vw,335px);
-  background:linear-gradient(#fbf1da,transparent 12%),url(/textures/press.webp) center 73% / 100% 180% no-repeat;
-  transform:scaleY(-1);
-  mask-image:linear-gradient(black 18%,transparent 96%);
-  pointer-events:none;
+  --from:#344583; --to:var(--day-sky); --dots:#ffeed044;
+  background:linear-gradient(var(--from),#3050a1 32%,#4c78c9 65%,var(--to));
 }
 
 [data-look=dusk] .moment[id=diagram] {

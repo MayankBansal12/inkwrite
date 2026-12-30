@@ -20,6 +20,11 @@ export function Footer(){
       <source media="(max-width:650px)" srcSet="/textures/footer-glass-phone.webp" />
       <img src="/textures/footer-glass.webp" loading="lazy" alt="" />
     </picture>
+    <picture className={styles.coast}>
+      <source media="(max-width:650px)" srcSet="/textures/footer-coast-phone.webp" />
+      <source media="(max-width:1100px)" srcSet="/textures/footer-coast-tablet.webp" />
+      <img src="/textures/footer-coast.webp" loading="lazy" alt="" />
+    </picture>
     <Mark/>
     <p>write something you&apos;d want to read again.</p>
     <a className={styles.start} href="/playground?start=blank">
