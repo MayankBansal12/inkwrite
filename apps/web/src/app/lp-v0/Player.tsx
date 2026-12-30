@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { JSONContent } from "@tiptap/react";
 import { page } from "./recording";
+import { model, playback } from "./model";
 import { useDemo } from "./arrival";
 import { Playback } from "./Playback";
 import { soon } from "./soon";
@@ -29,7 +30,7 @@ export function Player({children}:{children:ReactNode}) {
   const [mounted,setMounted]=useState(false);
   const ready=useCallback(()=>setMounted(true),[]);
   const resting=!mounted || (!painted && !live);
-  const demo=useDemo(root,cues,10000,!resting);
+  const demo=useDemo(root,cues,10000,painted && !resting);
   const [restored,setRestored]=useState<JSONContent>();
   const [wanted,setWanted]=useState(false);
   useEffect(()=>{
@@ -37,6 +38,10 @@ export function Player({children}:{children:ReactNode}) {
   },[]);
   const hall=useRef<Window|null>(null);
   const save=useCallback((doc:JSONContent)=>{
+    if (!doc.content?.some(node => node.type === "htmlBlock" && node.attrs?.html === model)) {
+      setLive(true);
+      setPainted(false);
+    }
     try {sessionStorage.setItem(key,JSON.stringify(doc));} catch {}
   },[]);
   useEffect(()=>{
@@ -72,11 +77,16 @@ export function Player({children}:{children:ReactNode}) {
 
   return <div ref={root} suppressHydrationWarning className={styles.player} id="diagram-player" data-id="diagram"
     data-live={live} data-resting={resting}>
-    <div className={styles.card} onFocusCapture={event=>{
+    <div className={styles.card} onLoadCapture={event=>{
+      // The source preview changes before the edited block is saved.
+      const frame = event.target;
+      if (frame instanceof HTMLIFrameElement && !frame.srcdoc.includes(playback)) setPainted(false);
+    }} onFocusCapture={event=>{
       if(event.target.matches(".prose")) setLive(true);
       const source=event.target.closest(".html-editor");
       const pane=source?.closest(".write-pane");
       if (!source || !pane) return;
+      setLive(true);
       requestAnimationFrame(()=>{
         if (!source.isConnected) return;
         const top=source.getBoundingClientRect().top-pane.getBoundingClientRect().top;
@@ -90,6 +100,6 @@ export function Player({children}:{children:ReactNode}) {
           ready={ready} interactive={!resting} save={save}/>}
       </div>
     </div>
-    <Playback demo={demo} name="diagram" onResume={() => hall.current?.postMessage({resume:true},"*")}/>
+    {painted && <Playback demo={demo} name="diagram" onResume={() => hall.current?.postMessage({resume:true},"*")}/>}
   </div>;
 }

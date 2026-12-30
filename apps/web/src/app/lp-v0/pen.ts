@@ -162,15 +162,22 @@ function pen(key: string) {
       else {
         P.openDraft = true;
         section.dispatchEvent(new Event("starter-pending"));
+        // Even if the editor bundle never arrives, keep the writer with their work.
+        window.setTimeout(() => {
+          const message = section.querySelector<HTMLElement>("[data-draft-loading]");
+          if (!P.openDraft || !message) return;
+          message.hidden = false;
+          jump();
+        }, 4000);
       }
       return;
     }
-    if (top.dataset.look === "dusk" && start) {
-      // The first visit inherits night mode, including before hydration.
+    if (start) {
+      // A first visit inherits the selected paper, even before hydration.
       // Once a writer has picked a background it always wins.
       try {
         if (!localStorage.getItem("wavmo.appearance")) {
-          localStorage.setItem("wavmo.appearance", JSON.stringify({ theme: "Dark" }));
+          localStorage.setItem("wavmo.appearance", JSON.stringify({ theme: top.dataset.look === "dusk" ? "Dark" : "Sepia" }));
         }
       } catch { /* The editor also works without saved preferences. */ }
     }

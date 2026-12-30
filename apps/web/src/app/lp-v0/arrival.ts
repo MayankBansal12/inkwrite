@@ -11,6 +11,7 @@ export function useDemo(root: RefObject<HTMLElement | null>, cues: number[], dur
   const [frame, setFrame] = useState<number | null>(null);
   const [state, setState] = useState<"playing" | "paused" | "manual" | "still">("still");
   const elapsed = useRef(0);
+  const requested = useRef(false);
   const takeOver = useCallback(() => setState("manual"), []);
 
   useEffect(() => {
@@ -20,6 +21,7 @@ export function useDemo(root: RefObject<HTMLElement | null>, cues: number[], dur
     const media = matchMedia("(prefers-reduced-motion: reduce)");
     const sync = () => {
       elapsed.current = 0;
+      requested.current = false;
       // A change in motion preference must not reset an interrupted edit.
       setState(current => current === "manual" ? current : media.matches ? "still" : "playing");
     };
@@ -67,13 +69,14 @@ export function useDemo(root: RefObject<HTMLElement | null>, cues: number[], dur
       started = undefined;
     }
     function update() {
-      const active = visible && section?.dataset.feature !== "dim" && !document.hidden && !navigating();
+      const active = visible && (requested.current || section?.dataset.feature !== "dim") && !document.hidden && !navigating();
       node?.toggleAttribute("data-running", active);
       if (!active) pause();
       else if (started === undefined) tick();
     }
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.intersectionRatio >= .28;
+      if (!entry.isIntersecting) requested.current = false;
       update();
     }, {threshold: [0, .28]});
     observer.observe(node);
@@ -94,6 +97,15 @@ export function useDemo(root: RefObject<HTMLElement | null>, cues: number[], dur
   const toggle = () => {
     if (state === "playing") setState("paused");
     else {
+      // An explicit Play should work even at the edge of the viewport.
+      requested.current = true;
+      const card = root.current;
+      if (card) {
+        const { bottom, height } = card.getBoundingClientRect();
+        // The button sits below the card and can still be visible when the
+        // entire demo is above the viewport. Bring it back on request only.
+        if (bottom < height * .28) card.scrollIntoView({ block: "center" });
+      }
       if (state !== "paused") {
         elapsed.current = 0;
         setFrame(0);

@@ -11,7 +11,6 @@ import { Rewind as Timeline } from "@/editor/Rewind";
 import "@/cloud/cloud.css";
 import "@/cloud/versions.css";
 import "@/cloud/share.css";
-import { useProductTheme } from "./useProductTheme";
 import { useDemo } from "./arrival";
 import { Playback } from "./Playback";
 import { people, type Person } from "./people";
@@ -19,10 +18,19 @@ import styles from "./product.module.css";
 
 const WritingPage = dynamic(() => import("./WritingPage"), { ssr:false });
 const noop = () => {};
-function documentFor({page}:Version):JSONContent {
+function soundCheck(...page:string[]):JSONContent {
   return {type:"doc",content:["Sound check",...page].map((text,i) => ({
     type:i ? "paragraph" : "heading",attrs:i ? {} : {level:3},content:[{type:"text",text}],
   }))};
+}
+
+// Keep rich blocks in history. Only the preview and line diff need plain text.
+function blockText(node:JSONContent):string {
+  if (node.type === "hardBreak") return "\n";
+  return node.text ?? node.content?.map(blockText).join("") ?? "";
+}
+function textOf(version:Version) {
+  return version.doc.content?.map(blockText).join("\n") ?? "";
 }
 
 // The afternoon's saved versions of the document above it. The page follows the
@@ -30,28 +38,27 @@ function documentFor({page}:Version):JSONContent {
 // and nothing changes until a version is restored.
 const opening = "In the empty hall, a clap lingered for 2.4 seconds.";
 const detail = "With a full house, it lasted 1.2 seconds.";
-type Version = { id?: number; restoredFrom?: string; time: string; who: Person; edits: number; page: string[] };
+type Version = { id?: number; restoredFrom?: string; time: string; who: Person; edits: number; doc: JSONContent };
 const afternoon: Version[] = [
-  { time: "4:12 pm", who: "you", edits: 5, page: ["We tested the hall."] },
-  { time: "4:14 pm", who: "you", edits: 14, page: ["We clapped once on stage."] },
-  { time: "4:20 pm", who: "you", edits: 3, page: ["We clapped once on stage.", "The echo lasted 2.4 seconds."] },
-  { time: "4:31 pm", who: "parth", edits: 24, page: [opening, detail] },
-  { time: "4:33 pm", who: "ram", edits: 6, page: ["The echo faded faster with an audience."] },
-  { time: "4:36 pm", who: "ram", edits: 15, page: ["The audience changed the acoustics."] },
-  { time: "4:41 pm", who: "you", edits: 4, page: ["The audience changed the acoustics.", "The echo faded faster."] },
+  { time: "4:12 pm", who: "you", edits: 5, doc: soundCheck("We tested the hall.") },
+  { time: "4:14 pm", who: "you", edits: 14, doc: soundCheck("We clapped once on stage.") },
+  { time: "4:20 pm", who: "you", edits: 3, doc: soundCheck("We clapped once on stage.", "The echo lasted 2.4 seconds.") },
+  { time: "4:31 pm", who: "parth", edits: 24, doc: soundCheck(opening, detail) },
+  { time: "4:33 pm", who: "ram", edits: 6, doc: soundCheck("The echo faded faster with an audience.") },
+  { time: "4:36 pm", who: "ram", edits: 15, doc: soundCheck("The audience changed the acoustics.") },
+  { time: "4:41 pm", who: "you", edits: 4, doc: soundCheck("The audience changed the acoustics.", "The echo faded faster.") },
 ];
 // Parth's original opening, before the rewrite.
 const found = 3;
 const cues = [780, 1480, 2650, 3650, 4900];
 
-function restoredVersion({page, who, time}: Version, id:number): Version {
+function restoredVersion({doc, who, time}: Version, id:number): Version {
   const restoredFrom = time === "Just now" ? "an earlier draft" : people[who].name + "’s " + time + " draft";
-  return { id, time:"Just now", who:"you", edits:8, page, restoredFrom };
+  return { id, time:"Just now", who:"you", edits:8, doc, restoredFrom };
 }
 
 export function Rewind() {
   const root = useRef<HTMLDivElement>(null);
-  const theme = useProductTheme();
   const demo = useDemo(root, cues, 8200);
   const clock = demo.time ?? 3000;
   const [edited, setVersions] = useState<Version[]>();
@@ -61,7 +68,7 @@ export function Rewind() {
   const versions = edited ?? (restored ? [...afternoon, restoredVersion(afternoon[found],afternoon.length)] : afternoon);
   const last = versions.length - 1;
   const index = picked ?? (clock < 780 || restored ? last : clock < 1480 ? last-1 : clock < 2650 ? last-2 : found);
-  const { who, page } = versions[index];
+  const { who, doc } = versions[index];
 
   const [compare, setCompare] = useState("");
   const [show, setShow] = useState(false);
@@ -77,7 +84,7 @@ export function Rewind() {
   const tint = (person: Person) => ({ "--writer":cursorInk(people[person].avatar) }) as CSSProperties;
   const earlier = versions[Math.max(0,Math.min(index,comparing))];
   const later = versions[Math.max(index,comparing)];
-  const matches = page.join("\n")===versions[last].page.join("\n");
+  const matches = JSON.stringify(doc) === JSON.stringify(versions[last].doc);
 
   // Keep selection inside the version list without scrolling the outer page.
   useLayoutEffect(() => {
@@ -126,27 +133,25 @@ export function Rewind() {
   }
   function reopen() {
     // Preserve further edits as a new demo version before reopening history.
-    if (localDraft) {
-      const lines = localDraft.content?.slice(1).map(node => node.content?.map(child => child.text).join("") ?? "");
-      if(lines && lines.join("\n")!==versions[last].page.join("\n")) {
-        setVersions([...versions,{id:versions.length, time:"Just now", who:"you", edits:1, page:lines}]);
-        choose(versions.length);
-      }
+    if (localDraft && JSON.stringify(localDraft) !== JSON.stringify(versions[last].doc)) {
+      setVersions([...versions,{id:versions.length, time:"Just now", who:"you", edits:1, doc:localDraft}]);
+      choose(versions.length);
     }
     setClosed(false);
   }
-  const draft = (lines:string[]) => <article className={styles.draft}>
-    <h3>Sound check</h3>
-    {lines.map(line => <p key={line}>{line}</p>)}
+  const draft = (snapshot:JSONContent) => <article className={styles.draft}>
+    {snapshot.content?.map((node,i) => node.type === "heading"
+      ? <h3 key={i}>{blockText(node)}</h3>
+      : <p key={i}>{blockText(node)}</p>)}
   </article>;
-  return <div ref={root} id="rewind-player" suppressHydrationWarning className={styles.frame} data-theme={theme}>
+  return <div ref={root} id="rewind-player" suppressHydrationWarning className={styles.frame} data-product-demo="">
     {closed ? <div className={styles.closed} data-guided={!hidden}>
       <div className={styles.returned}>
         {versions[last].restoredFrom && <output><Check size={17}/>Restored {versions[last].restoredFrom}.</output>}
         <button type="button" className="cloud-button" onClick={reopen}><History size={16}/>Version history</button>
       </div>
-      {hidden ? <WritingPage doc={localDraft ?? documentFor(versions[last])} focus ready={noop} save={setLocalDraft}/>
-        : draft(versions[last].page)}
+      {hidden ? <WritingPage doc={localDraft ?? versions[last].doc} focus ready={noop} save={setLocalDraft}/>
+        : draft(versions[last].doc)}
     </div> : <section className={`cloud-history ${styles.history}`} aria-label="Version history">
       <header>
         <History size={19}/><h2>Version history</h2>
@@ -181,10 +186,10 @@ export function Rewind() {
             </div>}
           </div>
           {changed ? <div className="versions-paper" style={tint(later.who)}>
-            {earlier.page.join("\n")===later.page.join("\n") && <p>No net changes.</p>}
-            {diffLines(earlier.page.join("\n"),later.page.join("\n")).map(({added,removed,value}) =>
+            {textOf(earlier)===textOf(later) && <p>No text changes.</p>}
+            {diffLines(textOf(earlier),textOf(later)).map(({added,removed,value}) =>
               added ? <ins key={value}>{value}</ins> : removed ? <del key={value}>{value}</del> : value)}
-          </div> : <div key={index} className="versions-page">{draft(page)}</div>}
+          </div> : <div key={index} className="versions-page">{draft(doc)}</div>}
           <footer>
             {(confirm ?? clock===3650) && !matches ? <>
               <span>Replace the document for everyone? The current version stays in history.</span>

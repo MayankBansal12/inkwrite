@@ -5,7 +5,7 @@
   color:var(--text);
   font:15px/1.5 "DM Sans",sans-serif;
 }
-.frame[data-theme=Light] { --muted:#67676c; }
+[data-look=press] .frame { --muted:#67676c; }
 .frame .history, .workspace, .closed {
   display:flex;
   width:100%;
@@ -26,7 +26,7 @@
 .frame .history :global(.versions-paper) { font:16px/1.65 "DM Sans",sans-serif; }
 .frame .history :global(.versions-paper) del + ins { display:block; margin:12px 0 0; }
 .frame .history :global(.versions-page) { overflow:auto; background:var(--bg); }
-.frame[data-theme=Dark] :global(.cloud-version i), .frame[data-theme=Dark] :global(.versions-legend i) {
+[data-look=dusk] .frame :global(.cloud-version i), [data-look=dusk] .frame :global(.versions-legend i) {
   background:color-mix(in srgb,var(--writer),white 48%);
 }
 .frame .closed { height:310px; background:var(--bg); }

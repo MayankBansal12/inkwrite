@@ -67,6 +67,9 @@ function Takeaway(){
       {!live && <textarea ref={field} className={turn.initial} aria-label="Your draft" placeholder="I keep thinking about…"/>}
       {loaded && <loaded.Draft field={field} instance={instance} shown={live} takeOver={takeOver}/>}
       <div className={turn.actions}>
+        {!live && <p className={turn.error} data-draft-loading="" role="status" hidden>
+          The editor is taking a while to load. You can keep writing here. Copy your draft before refreshing.
+        </p>}
         {loaded && live ? <loaded.Open instance={instance}/> : <button type="button" className={turn.open} disabled>open in inkwrite <span><Arrow/></span></button>}
       </div>
     </div>

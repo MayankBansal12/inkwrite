@@ -66,6 +66,12 @@ test("dusk carries into a new editor without overriding a saved appearance", asy
   await expect(page.locator(".app")).toHaveAttribute("data-theme", "Light");
 });
 
+test("a new day draft opens on the same paper with or without a first line", async ({ page }) => {
+  await page.goto("/?look=press");
+  await page.getByRole("main").getByRole("link", { name:"start writing" }).click();
+  await expect(page.locator(".app")).toHaveAttribute("data-theme", "Sepia");
+});
+
 test("Cloud docs offers sign-in and a way back to the local editor", async ({ page }) => {
   await page.goto("/");
   const cloud = page.getByRole("main").getByRole("link", { name: "Sign in to share" });
@@ -130,6 +136,9 @@ test("the plain draft only claims a local save after storage succeeds", async ({
   await expect(page.locator("#your-turn")).toHaveAttribute("data-unsaved", "");
   await draft.fill("First line.");
   await expect(page.locator("#your-turn")).not.toHaveAttribute("data-unsaved");
+  await page.getByRole("main").getByRole("link", {name:"start writing"}).click();
+  await expect(page.locator("[data-draft-loading]")).toBeInViewport({ timeout: 10000 });
+  await expect(draft).toHaveValue("First line.");
 });
 
 test("a failed draft handoff shows an inline error and lets the writer retry", async ({ page }) => {
@@ -262,6 +271,22 @@ test("rewind returns to the edited draft and retains the earlier version", async
   await expect(card).toContainText("The echo faded faster.");
 });
 
+test("Rewind preserves a replacement paragraph and its formatting", async ({ page }) => {
+  await page.emulateMedia({reducedMotion:"reduce"});
+  const card = await openScene(page, "#rewind-player");
+  await card.getByRole("button", {name:"Close version history"}).click();
+  const editor = card.locator(".ProseMirror");
+  await expect(editor).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("New measurement");
+  await page.keyboard.press("ControlOrMeta+b");
+  await page.keyboard.type(" 1.4 s");
+  await card.getByRole("button", {name:"Version history"}).click();
+  await expect(card.locator(".versions-page")).toHaveText("New measurement 1.4 s");
+  await card.getByRole("button", {name:"Close version history"}).click();
+  await expect(editor.locator("strong")).toHaveText(" 1.4 s");
+});
+
 test("Rewind loops through the restore without moving the page or taking focus", async ({page}) => {
   const card = await openScene(page, "#rewind-player");
   const height = await card.evaluate(node => node.clientHeight);
@@ -315,12 +340,17 @@ test("ask ink: take one change, keep the other, undo, and play again", async ({ 
   await card.getByRole("button", { name: "Discard",exact:true }).click();
   await expect(paragraph).toHaveText("Because the hall was full, the echo faded faster. Maybe it was the winter coats.");
   await expect(card.getByRole("status")).toContainText('you kept your "Maybe"');
+  await expect(card.locator("section:has(> output)")).toBeFocused();
   await card.getByRole("button", { name: "Undo" }).click();
+  await expect(card.locator(".review-bar")).toBeFocused();
   await expect(paragraph.locator(".ai-removed")).toHaveText("Maybe it");
   await card.getByRole("button", { name: "Accept",exact:true }).click();
   await expect(paragraph).toContainText("faster. It was the winter coats.");
   await expect(card.getByRole("button", {name:/^Ask Ink$|start over/i})).toHaveCount(0);
+  // Leave only the playback control and the last few pixels on screen.
+  await card.evaluate(node => window.scrollBy(0, node.getBoundingClientRect().bottom - 20));
   await card.getByRole("button", { name: "Play Ask Ink demo" }).click();
+  await expect(card).toHaveAttribute("data-running", "");
   await expect(paragraph.locator(".ai-removed")).toHaveCount(2,{timeout:10000});
   await card.getByRole("button", { name: "Discard all" }).click();
   await expect(paragraph).toHaveText(/^Due to the fact that.*Maybe it was the winter coats\.$/);
@@ -881,6 +911,9 @@ for (const width of [1440,390]) {
     expect(source).not.toMatch(/base64|hallReady|postMessage|hallDrag/);
     await input.fill(source.replace("emptyHall = 2.4","emptyHall = 4"));
     await expect(card.frameLocator("iframe").locator("#echo")).toHaveText("4.0 s");
+    await expect(card.locator("[data-transport]")).toHaveCount(0);
+    await input.fill(source);
+    await expect(card.getByRole("button", {name:"Play diagram demo"})).toBeVisible();
   });
 
   test(`your turn keeps the last line and the drawing in view at ${width}px`,async ({page})=>{

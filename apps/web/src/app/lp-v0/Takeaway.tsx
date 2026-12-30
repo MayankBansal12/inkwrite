@@ -95,6 +95,11 @@ export function Draft({ field, instance, shown, takeOver }: {
       }
       judge(editor);
       preserve(editor, JSON.stringify(editor.getJSON()) === JSON.stringify(draft.doc) ? draft.opened : undefined);
+      // takeOver mounts Open synchronously, before the held keys above replay.
+      if (pen?.openDraft) {
+        pen.openDraft = false;
+        document.querySelector<HTMLButtonElement>("#your-turn [data-open-draft]")?.click();
+      }
     }
     frame = requestAnimationFrame(arrive);
     return () => cancelAnimationFrame(frame);
@@ -236,10 +241,6 @@ export function Open({ instance }: { instance: RefObject<Instance | null> }) {
   }, [failed]);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (window.__pen?.openDraft) {
-      window.__pen.openDraft = false;
-      button.current?.click();
-    }
     // The browser can revive this page from its back/forward cache.
     const reset = () => setBusy(false);
     window.addEventListener("pageshow",reset);

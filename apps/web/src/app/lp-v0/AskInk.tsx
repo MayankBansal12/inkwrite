@@ -1,11 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowUp, Undo2, X, reviewIcons } from "./icons";
 import { ReviewControls } from "@/editor/ReviewControls";
 import "@/editor/workspace.css";
 import "@/editor/conversation.css";
-import { useProductTheme } from "./useProductTheme";
 import { Ink } from "@/components/Ink";
 import { useDemo, typing } from "./arrival";
 import { Playback } from "./Playback";
@@ -31,7 +30,6 @@ const cues = [...typing(request, 250, 42), 1660, ...typing(reply, 2100, 21), 475
 
 export function AskInk() {
   const root = useRef<HTMLDivElement>(null);
-  const theme = useProductTheme();
   const bar = useRef<HTMLElement>(null);
   const [expanded,expand] = useState<boolean>();
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -60,10 +58,14 @@ export function AskInk() {
   });
   const open = changes.flatMap((_, i) => choices[i] ? [] : [i]);
 
+  // Finishing and undoing replace the toolbar. Focus its new DOM node,
+  // and leave focus alone while the guided sequence plays.
+  useLayoutEffect(() => {
+    if (review) bar.current?.focus({ preventScroll: true });
+  }, [review]);
+
   function settle(next: Choice[]) {
     setReview({choices:next, past:[...past, choices], active:next.indexOf(null)});
-    // The button just pressed may be gone; keep the keyboard in the bar.
-    bar.current?.focus({ preventScroll: true });
   }
   function finish(accept:boolean,index?:number) {
     settle(choices.map((choice,i) => choice ?? (index===undefined || open[index]===i ? (accept ? "applied" : "rejected") : null)));
@@ -74,7 +76,6 @@ export function AskInk() {
     const before = past[past.length - 1];
     setReview({choices:before, past:past.slice(0,-1), active:before.indexOf(null)});
     setMode("Proposed");
-    bar.current?.focus({ preventScroll: true });
     return 0;
   }
 
@@ -102,7 +103,7 @@ export function AskInk() {
     if (i >= shown) return was;
     const current = active===i ? " ai-current" : "";
     return <button type="button" className={styles.change} aria-pressed={active===i} onClick={() => {
-      jump(open.indexOf(i)); expand(true); bar.current?.focus({preventScroll:true});
+      jump(open.indexOf(i)); expand(true);
     }}>
       {mode==="Original" ? <span className={"ai-original"+current}>{was}</span> : <>
         <span className={"ai-removed"+current}>{was}</span><span className={"ai-added"+current}>{now}</span>
@@ -111,7 +112,7 @@ export function AskInk() {
   }
 
   const { was, now } = changes[active] ?? changes[0];
-  return <div ref={root} id="ask-ink-player" suppressHydrationWarning className={styles.frame} data-theme={theme}>
+  return <div ref={root} id="ask-ink-player" suppressHydrationWarning className={styles.frame} data-product-demo="">
     <div className={styles.workspace} data-chat={chat} data-question={shown===0}>
       <div className={styles.writer}>
         <div className="review-slot">

@@ -35,7 +35,8 @@ export function Ambient({ band }: { band: Band }) {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = root.current!;
-    if (ambientAllowed()) node.dataset.grain = "";
+    if (!ambientAllowed()) return;
+    node.dataset.grain = "";
     return wakeWhileVisible(node);
   }, []);
 

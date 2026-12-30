@@ -4,7 +4,7 @@
   --bg: #f7efdf; --panel: #fff9ef; --text: #47372a; --line: #e2d5bd; --faint: #efe4d0;
   --muted: #826f58; --accent: #9c5226; --accent-soft: #f4dbc1;
 }
-[data-theme="Dark"] {
+[data-theme="Dark"], [data-look=dusk] [data-product-demo] {
   color-scheme: dark;
   --selection-paper: #ffbd64;
   --ink-body:#b5b9ff; --ink-eyes:#202136;
