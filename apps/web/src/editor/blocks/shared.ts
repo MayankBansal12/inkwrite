@@ -3,7 +3,7 @@ import { closeHistory, isHistoryTransaction } from "@tiptap/pm/history";
 import { GapCursor } from "@tiptap/pm/gapcursor";
 import type { EditorView } from "@tiptap/pm/view";
 import { Plugin, PluginKey, TextSelection, NodeSelection, type Transaction } from "@tiptap/pm/state";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 
 // ProseMirror needs a text selection to store formatting before typing.
 // A provisional caption belongs to the caret until the writer adds content.
@@ -143,10 +143,20 @@ export function useDebounced<T>(value: T, ms = 300) {
   return debounced;
 }
 
+type Checkpoint = { editor?: Editor; tr?: Transaction };
+
+// Several editors can share the landing page. Collect only this one's blocks.
+export function pendingBlocks(editor: Editor) {
+  const detail: Checkpoint = { editor };
+  window.dispatchEvent(new CustomEvent("inkwrite:checkpoint", { detail }));
+  return detail.tr?.doc.toJSON();
+}
+
 // Attribute changes don't shift positions. Build one undispatched transaction
 // per checkpoint so every active block contributes to the same snapshot.
 export function checkpointAttrs(event: Event, editor: Editor, pos: number, attrs: Record<string, unknown>) {
-  const detail = (event as CustomEvent<{ tr?: Transaction }>).detail;
+  const detail = (event as CustomEvent<Checkpoint>).detail;
+  if (detail.editor && detail.editor !== editor) return;
   const tr = detail.tr ??= editor.state.tr;
   tr.setNodeMarkup(pos, undefined, { ...tr.doc.nodeAt(pos)?.attrs, ...attrs });
 }
@@ -154,8 +164,8 @@ export function checkpointAttrs(event: Event, editor: Editor, pos: number, attrs
 // Capture an unblurred source edit on reload without adding undo steps
 // for each keystroke or changing the editor's selection.
 export function useSourceBackup(editor:Editor, getPos:()=>number|undefined, key:"html"|"latex", value:string|null) {
-  useEffect(()=>{
-    if(value===null) return;
+  useLayoutEffect(()=>{
+    if(value===null || editor.isDestroyed) return;
     const save = (event:Event) => {
       const pos=getPos();
       if (editor.isDestroyed || pos==null) return;
@@ -164,6 +174,8 @@ export function useSourceBackup(editor:Editor, getPos:()=>number|undefined, key:
       checkpointAttrs(event, editor, pos, { [key]: value.trim() });
     };
     window.addEventListener("inkwrite:checkpoint",save);
+    // A local draft can save the new source before the field loses focus.
+    editor.view.dom.dispatchEvent(new Event("inkwrite:source-change"));
     return ()=>window.removeEventListener("inkwrite:checkpoint",save);
   },[editor,getPos,key,value]);
 }

@@ -1,4 +1,4 @@
-import { Ink } from "@/components/Ink";
+import { ReviewControls } from "./ReviewControls";
 import { Extension, type Editor } from "@tiptap/core";
 import { Transform } from "@tiptap/pm/transform";
 import { plainText } from "./VersionHistory";
@@ -7,7 +7,6 @@ import { DOMSerializer, Fragment, Slice, type Mark, type Node } from "@tiptap/pm
 import { Plugin, PluginKey, Selection, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { diffWordsWithSpace } from "diff";
-import { Check, CheckCheck, ChevronDown, ChevronUp, Eye, MessageSquare, Undo2, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import type { Operation } from "../../../server/src/structured";
@@ -539,8 +538,6 @@ export function ReviewBar({editor,review,finish,refine,busy,undoDecision}:{
   const count=review.edits.length;
   const index=Math.min(position,count-1);
   const active=review.edits[index];
-  const undoButton=undoDecision && <button className="undo-decision" title="Undo decision" aria-label="Undo decision"
-    disabled={busy} onClick={()=>jump(undoDecision())}><Undo2 size={15}/></button>;
   const bar=useRef<HTMLElement>(null);
   useLayoutEffect(()=>{
     if(editor.isDestroyed || count<2) return;
@@ -591,50 +588,8 @@ export function ReviewBar({editor,review,finish,refine,busy,undoDecision}:{
     if(line.top<bounds.top+16 || line.bottom>bounds.bottom-16)
       pane.scrollTop+=line.top-bounds.top-bounds.height/3;
   },[editor,review,index,mode]);
-  return <><section ref={bar} className="review-bar" tabIndex={-1} aria-label="Review suggestion" onKeyDown={event=>{
-    if(event.nativeEvent.isComposing) return;
-    if(undoDecision && !event.shiftKey && (event.ctrlKey || event.metaKey) && event.key.toLowerCase()==="z") {
-      event.preventDefault();
-      event.stopPropagation();
-      if(!busy) jump(undoDecision());
-      return;
-    }
-    const accept=(event.metaKey || event.ctrlKey) && event.key==="Enter";
-    if(!accept && event.key!=="Escape") return;
-    event.preventDefault();
-    event.stopPropagation();
-    finish(accept);
-  }}>
-    <span className="review-announcement" role="status" aria-live="polite" aria-atomic="true">
-      Change {index+1} of {count}. {active.text && "Remove “"+active.text+"”. "}{active.replacement && "Insert “"+active.replacement+"”."}
-    </span>
-    {!firstDraft && <button className="review-compare" aria-pressed={mode==="Original"}
-      title={mode==="Proposed"?"Show original":"Show suggestion"} aria-label={mode==="Proposed"?"Show original":"Show suggestion"}
-      onClick={()=>setMode(mode==="Proposed"?"Original":"Proposed")}>
-      {mode==="Proposed"?<Eye size={16}/>:<Ink size={16}/>}
-    </button>}
-    {count>1 && <button className="review-count" aria-label="Review individual changes" aria-expanded={expanded}
-      onClick={()=>expand(!expanded)}>{index+1}/{count}{expanded?<ChevronUp size={13}/>:<ChevronDown size={13}/>}</button>}
-    {count>1 && <div className={"review-nav"+(expanded?" expanded":"")}>
-      <button title="Previous change" aria-label="Previous change" onClick={()=>jump((index+count-1)%count)}><ChevronUp size={16}/></button>
-      <span aria-live="polite">{index+1} / {count}</span>
-      <button title="Next change" aria-label="Next change" onClick={()=>jump((index+1)%count)}><ChevronDown size={16}/></button>
-      <button disabled={busy} className="reject-one" title="Reject change" aria-label="Reject change" onClick={()=>finish(false,index)}><X size={16}/><span>Reject</span></button>
-      <button disabled={busy} className="apply-one" title="Apply change" aria-label="Apply change" onClick={()=>finish(true,index)}><Check size={16}/><span>Apply</span></button>
-      {undoButton}
-    </div>}
-    {count===1 && undoButton}
-    <div className="review-actions">
-      <button className="mobile-refine" aria-label="Refine" title="Refine" onClick={refine}><MessageSquare size={15}/></button>
-      <button disabled={busy} title={count>1?"Discard all (Esc)":"Discard (Esc)"} aria-label={count>1?"Discard all":"Discard"}
-        aria-keyshortcuts="Escape" onClick={()=>finish(false)}>
-        <X size={16}/><span>{count>1?"Discard all":"Discard"}</span>
-      </button>
-      <button disabled={busy} title={count>1?"Accept all (Ctrl or ⌘ + Enter)":"Accept (Ctrl or ⌘ + Enter)"} aria-label={count>1?"Accept all":"Accept"}
-        aria-keyshortcuts="Control+Enter Meta+Enter" onClick={()=>finish(true)}>
-        {count>1?<CheckCheck size={16}/>:<Check size={15}/>}<span>{count>1?"Accept all":"Accept"}</span>
-      </button>
-    </div>
-  </section>
+  return <><ReviewControls bar={bar} active={active} busy={busy} index={index} count={count}
+    firstDraft={firstDraft} mode={mode} setMode={setMode} expanded={expanded} expand={expand}
+    jump={jump} finish={finish} refine={refine} undoDecision={undoDecision}/>
   {typingHint && mode==="Proposed" && <p className="review-notice" role="status">Accept or discard the suggestion to keep typing.</p>}</>;
 }

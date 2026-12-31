@@ -4,9 +4,9 @@ let cancel: (()=>void) | undefined;
 export const navigating = () => travelling;
 
 export function goTo(id:string) {
-  const destination=document.getElementById(id==="how-it-feels"?"lamp-player":id);
+  const destination=document.getElementById(id==="how-it-feels"?"diagram-player":id);
   if(!destination) return;
-  const player=destination.matches("[data-id]")?destination:destination.querySelector<HTMLElement>(":scope > [data-id]");
+  const player=destination.matches("[data-id]")?destination:destination.querySelector<HTMLElement>("[data-id]");
   const target=player??destination;
   cancel?.();
   travelling=true;
@@ -19,10 +19,6 @@ export function goTo(id:string) {
   function finish() {
     cancel?.();
     window.dispatchEvent(new Event("navigation-settled"));
-    const box=target.getBoundingClientRect();
-    if(player && box.bottom>0 && box.top<innerHeight) {
-      player.dispatchEvent(new Event("play-on-arrival"));
-    }
   }
   function arm() {
     window.clearTimeout(settle);
@@ -40,4 +36,56 @@ export function goTo(id:string) {
     target.scrollIntoView({block:"start", behavior:smooth?"smooth":"instant"});
   }
   arm();
+}
+
+// Start with the first page paint (pen.ts), so a direction change while the
+// header chunk loads counts too. React adopts the same listener on mount.
+export function followScroll() {
+  const header = document.querySelector<HTMLElement & { stopFollowing?: () => void }>("#top > header");
+  const start = document.querySelector('section[aria-labelledby="name"] a[href^="/playground"]');
+  if (!header || !start) return;
+  if (header.stopFollowing) return header.stopFollowing;
+
+  // Clamp elastic overscroll and ignore a few pixels of trackpad rebound.
+  const page = document.getElementById("top");
+  const position = () => {
+    const end = document.documentElement.scrollHeight - innerHeight;
+    // The day edition starts on paper and ends in indigo. Switch the canvas
+    // before reaching the coast, while it is still covered by the artwork.
+    page?.toggleAttribute("data-near-footer", scrollY > 0 && end - scrollY < innerHeight);
+    return Math.max(0, Math.min(scrollY, end));
+  };
+  let last = position();
+  let rise = 0;
+  const show = (visible: boolean) => {
+    if (header.inert === !visible) return;
+    header.inert = !visible;
+    header.dataset.shown = String(visible);
+  };
+  const scroll = () => {
+    const y = position();
+    const delta = last - y;
+    last = y;
+    if (!delta) return;
+    if (delta < 0 || start.getBoundingClientRect().bottom > 0) {
+      rise = 0;
+      show(false);
+    } else {
+      rise += delta;
+      if (rise >= 6) show(true);
+    }
+  };
+  const resize = () => {
+    last = position();
+    rise = 0;
+    if (start.getBoundingClientRect().bottom > 0) show(false);
+  };
+  window.addEventListener("scroll", scroll, { passive: true });
+  window.addEventListener("resize", resize);
+  header.stopFollowing = () => {
+    window.removeEventListener("scroll", scroll);
+    window.removeEventListener("resize", resize);
+    delete header.stopFollowing;
+  };
+  return header.stopFollowing;
 }

@@ -4,7 +4,6 @@ import { Arrow } from "./Wordmark";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { Editor as Instance } from "@tiptap/react";
-import { Footer } from "./Footer";
 import player from "./player.module.css";
 import { Character } from "./Character";
 import { Ambient } from "./Ambient";
@@ -54,13 +53,27 @@ function Takeaway(){
       target.removeEventListener("take-pen",focus);
     };
   },[]);
-  return <>
-    <div className={`${player.sheet} ${turn.page}`}>
-      {!live && <textarea ref={field} className={turn.initial} aria-label="Your draft" placeholder="Start with anything…"/>}
+  return (
+    <div className={`${player.sheet} ${turn.page}`} id="draft-page">
+      <div className={turn.starters} role="group" aria-label="Start with an example">
+        <button type="button" data-start="" aria-label="a blank page" aria-pressed="true" suppressHydrationWarning>
+          <span>a </span>blank<span> page</span>
+        </button>
+        {starterNames.map(name => <button key={name} type="button" data-start={name}
+          aria-label={starterLabels[name]} aria-pressed="false" suppressHydrationWarning>
+          <span>{starterLabels[name]}</span><span className={turn.short}>{name}</span>
+        </button>)}
+      </div>
+      {!live && <textarea ref={field} className={turn.initial} aria-label="Your draft" placeholder="I keep thinking about…"/>}
       {loaded && <loaded.Draft field={field} instance={instance} shown={live} takeOver={takeOver}/>}
+      <div className={turn.actions}>
+        {!live && <p className={turn.error} data-draft-loading="" role="status" hidden>
+          The editor is taking a while to load. You can keep writing here. Copy your draft before refreshing.
+        </p>}
+        {loaded && live ? <loaded.Open instance={instance}/> : <button type="button" className={turn.open} disabled>open in inkwrite <span><Arrow/></span></button>}
+      </div>
     </div>
-    {loaded && live ? <loaded.Open instance={instance}/> : <button className={turn.open} disabled>open in inkwrite <Arrow/></button>}
-  </>;
+  );
 }
 
 function DeskInk() {
@@ -70,30 +83,14 @@ function DeskInk() {
     <Character />
   </div>;
 }
-export function Ending() {
-  return <>
-    <section id="why" className={moment.moment} suppressHydrationWarning>
-      <Ambient band="note" />
-      <h2>why we made this</h2>
-      <div className={styles.note}>
-        <p>I love writing, but I haven't been writing much lately. When I open editor online I found myself staring at the blank page and that made me want to write less.</p>
-        <p>I could never really find an editor that made me want to write more so built my own.</p>
-        <p>If you feel the need to brain dump your thoughts or write a big research paper or a work document - Inkwrite could be a place to start.</p>
-        <p>— Mayank</p>
-      </div>
-    </section>
+// Entrances marks direct children before this island hydrates.
+export function YourTurn() {
+  return (
     <section id="your-turn" className={moment.moment} suppressHydrationWarning>
       <Ambient band="turn" />
-      <h2>your turn</h2>
-      <p>This page is a real editor. Write something, then take it with you. No sign-in needed.</p>
-      {/* Round 11. Quiet choices; the page's inline script and the editor
-          handle them (pen.ts, Takeaway.tsx), so they work from first paint. */}
-      <p className={turn.starters}>Or start from {starterNames.map((name,i)=><span key={name}>
-        <button type="button" data-start={name} aria-pressed="false" suppressHydrationWarning>{starterLabels[name]}</button>
-        {i===0?", ":i===1?" or ":"."}
-      </span>)}</p>
-      <div className={turn.turn}><DeskInk /><Takeaway /></div>
+      <h2 suppressHydrationWarning>your turn</h2>
+      <p suppressHydrationWarning>Write or sketch here. Your draft stays in this browser.</p>
+      <div suppressHydrationWarning className={turn.turn}><DeskInk /><Takeaway /></div>
     </section>
-    <Footer/>
-  </>;
+  );
 }

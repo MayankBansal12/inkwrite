@@ -88,12 +88,12 @@ export const Entrances = island(dynamic(() => import("./Entrances").then(m => m.
 // the page HTML rather than as streamed segments.
 const server = typeof window === "undefined";
 /* eslint-disable @typescript-eslint/no-require-imports */
-export const Ending = island(server ? (require("./Ending") as typeof import("./Ending")).Ending
-  : lazy(() => import("./Ending").then(m => ({ default: m.Ending })).catch(never)),
-  all("#why, #your-turn, #top > footer"), () => "ending");
+export const YourTurn = island(server ? (require("./Ending") as typeof import("./Ending")).YourTurn
+  : lazy(() => import("./Ending").then(m => ({ default: m.YourTurn })).catch(never)),
+  all("#your-turn"), () => "draft");
 export const Player = island<PlayerProps>(server ? (require("./Player") as typeof import("./Player")).Player
   : lazy(() => import("./Player").then(m => ({ default: m.Player })).catch(never)),
-  all("#lamp-player"), () => "lamp");
+  all("#diagram-player"), () => "diagram");
 export const Together = island(server ? (require("./Together") as typeof import("./Together")).Together
   : lazy(() => import("./Together").then(m => ({ default: m.Together })).catch(never)),
   all("#together-player"), () => "together");

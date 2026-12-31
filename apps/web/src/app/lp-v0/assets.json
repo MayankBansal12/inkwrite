@@ -1,8 +1,8 @@
 {
- "demo-low.mp4": "/lp-v0/demo-low.3a6dfd1305.mp4",
- "demo-phone-low.mp4": "/lp-v0/demo-phone-low.471be1972b.mp4",
- "demo-phone.mp4": "/lp-v0/demo-phone.071eca2b20.mp4",
- "demo.mp4": "/lp-v0/demo.1c6deee2f6.mp4",
+ "demo-low.mp4": "/lp-v0/demo-low.b33390155b.mp4",
+ "demo-phone-low.mp4": "/lp-v0/demo-phone-low.9af23b3f00.mp4",
+ "demo-phone.mp4": "/lp-v0/demo-phone.dc6968eb8d.mp4",
+ "demo.mp4": "/lp-v0/demo.6d82483053.mp4",
  "layers/dusk-mask-phone.png": "/lp-v0/layers/dusk-mask-phone.6564cbd6cc.png",
  "layers/dusk-mask-wide.png": "/lp-v0/layers/dusk-mask-wide.2b570fe81e.png",
  "layers/dusk-sky-phone.webp": "/lp-v0/layers/dusk-sky-phone.7b77cfa81c.webp",
@@ -34,6 +34,6 @@
  "layers/turn-patch-wide.webp": "/lp-v0/layers/turn-patch-wide.d57e86ccbc.webp",
  "layers/turn-unlit-phone.webp": "/lp-v0/layers/turn-unlit-phone.f1c9cd75e6.webp",
  "layers/turn-unlit-wide.webp": "/lp-v0/layers/turn-unlit-wide.5c9583d26a.webp",
- "poster-phone.jpg": "/lp-v0/poster-phone.a7905bfeb7.jpg",
- "poster.jpg": "/lp-v0/poster.a6a0a51981.jpg"
+ "poster-phone.jpg": "/lp-v0/poster-phone.93a211e47f.jpg",
+ "poster.jpg": "/lp-v0/poster.8937528f80.jpg"
 }

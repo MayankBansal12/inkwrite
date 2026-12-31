@@ -12,7 +12,7 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-[data-theme="Dark"] .rewind { --rise: #6bdab6; --fall: #ff95aa; }
+[data-theme="Dark"] .rewind, [data-look=dusk] [data-product-demo] .rewind { --rise: #6bdab6; --fall: #ff95aa; }
 .cloud-history .rewind { margin: 0; border-radius: 0; border-bottom: 1px solid var(--line); }
 .rewind-bar,.rewind strong,.rewind-nav,.rewind-delta,.rewind-nav button {
   display:flex; align-items:center; gap:7px;

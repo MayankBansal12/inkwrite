@@ -28,7 +28,7 @@
 .doc-name { min-width:0; max-width:clamp(125px,22vw,340px); text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   background:none; border:0; font-size:14px; letter-spacing:-.022em; font-weight:590; border-radius:9px; padding:6px 8px; }
 .doc-name:hover,input.doc-name { background:var(--panel); }
-input.doc-name { outline:0; width:240px; color:inherit; }
+input.doc-name { font-family:inherit; line-height:inherit; outline:0; width:240px; color:inherit; }
 .topbar .chat-toggle { order:5; }
 .desk .chat-toggle { color:var(--accent); background:var(--panel); box-shadow:var(--shadow); }
 .desk .chat-toggle[aria-expanded=true] { background:var(--accent-soft); }
@@ -83,7 +83,7 @@ input.doc-name { outline:0; width:240px; color:inherit; }
 .shelf-bar .inkwrite-mark { width:22px; height:20px; }
 .shelf-bar label { min-width:0; display:flex; align-items:center; gap:8px; background:var(--panel);
   padding:0 12px; border-radius:var(--control); color:var(--muted); }
-.shelf-bar label:focus-within,.chat-compose:focus-within { box-shadow:0 0 0 1px color-mix(in srgb,var(--text) 16%,transparent),var(--shadow); }
+.shelf-bar label:focus-within,.chat-compose:focus-within { outline:2px solid var(--accent); box-shadow:var(--shadow); }
 .shelf-bar input { background:none; border:0; outline:0; min-width:0; flex:1; color:var(--text); font:inherit; font-size:13px; height:34px; }
 .shelf-bar .shelf-new { justify-self:end; }
 .shelf { overflow-y:auto; overscroll-behavior:contain; flex:1; }
@@ -362,6 +362,7 @@ input.doc-name { outline:0; width:240px; color:inherit; }
 }
 .desk .desk-main .topbar .wordmark { min-width:max-content; }
 .desk input.doc-name { box-shadow:0 0 0 1px var(--line); }
+.desk input.doc-name:focus { outline:2px solid var(--accent); outline-offset:1px; }
 
 @media(max-width:580px) {
   .page-group:has(.appearance-options.width) { display:none; }

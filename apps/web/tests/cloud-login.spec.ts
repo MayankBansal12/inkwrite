@@ -21,8 +21,8 @@ test("Google sign-in starts a protected login for the shared document", async ({
 
 test("a magic link works on initial load and in an already open sign-in tab", async ({ page }) => {
   await page.goto("/");
-  const start = page.getByRole("main").getByRole("link", { name: "start writing" });
-  test.skip((await start.getAttribute("href")) !== "/docs", "Cloud authentication is disabled");
+  const start = page.getByRole("main").getByRole("link", { name: "Sign in to share" });
+  test.skip(await start.count() === 0, "Cloud authentication is disabled");
   const path = "/docs/sharedexample";
   const confirm = page.getByRole("heading", { name: "Continue to Inkwrite" });
   await page.goto(path + "#continue=first");

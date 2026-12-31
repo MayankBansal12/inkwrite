@@ -1,0 +1,15 @@
+.page {
+  min-height:100svh;
+  padding:clamp(24px,6vw,76px) 24px;
+  font:17px/1.65 "DM Sans",sans-serif;
+  color:#1d2033;
+  background:
+    radial-gradient(ellipse at 100% 0%,#ffae5d4d,transparent 52%),
+    linear-gradient(#fbf1da,#fffaf0);
+}
+.page article { max-width:640px; margin:auto; }
+.page a { color:#2b2f8f; text-underline-offset:4px; }
+.page h1, .page h2 { font:500 27px/1.2 "Syahi Solid",sans-serif; margin:32px 0 10px; text-wrap:balance; }
+.page h1 { font-size:clamp(36px,6vw,54px); margin-top:44px; }
+.page p { margin:12px 0; }
+.page nav { display:flex; flex-wrap:wrap; gap:10px 24px; margin-top:40px; border-top:1px solid #2b2f8f38; padding-top:24px; }

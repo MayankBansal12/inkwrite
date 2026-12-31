@@ -15,6 +15,16 @@ body {
 }
 button { font: inherit; color: inherit; cursor: pointer; }
 
+/* Use the same ink on selected text, even across links and highlighted spans.
+   In forced colors the reader's own selection palette takes precedence. */
+@media (forced-colors: none) {
+  ::selection { color: #1d2033; background-color: var(--selection-paper, #ffda91); text-shadow: none; }
+  body { -webkit-tap-highlight-color: #ee9f2840; }
+}
+:where(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
+:where(input, textarea) { caret-color: var(--accent); }
+:where(a[href], button, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
 /* Shell */
 .app { display: flex; flex-direction: column; height: 100%; }
 .conflict { font-size:14px; text-align:center; padding:8px; background:var(--accent-soft); }
@@ -44,11 +54,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .prose code { font-family: var(--mono); font-size: .83em; background: var(--faint); padding: .12em .32em; border-radius: 4px; }
 .prose img { max-width: 100%; border-radius: var(--radius); display: block; }
 .prose img.ProseMirror-selectednode { outline: 1px solid color-mix(in srgb,var(--text) 24%,transparent); outline-offset: 2px; }
-.prose ::selection { background: color-mix(in srgb, var(--accent) 19%, transparent); }
 
 .prose p.is-empty::before, .prose h1.is-empty::before, .prose h2.is-empty::before, .prose h3.is-empty::before {
   content: attr(data-placeholder);
-  color: #c0c2c6;
+  color: var(--muted);
   float: left;
   height: 0;
   pointer-events: none;
@@ -240,7 +249,6 @@ ul[data-type="taskList"] input { width: 15px; height: 15px; accent-color: var(--
 .prose h1,.prose h2,.prose h3 { text-wrap:pretty; }
 .prose a { text-underline-offset:3px; }
 .prose :is(code,pre) { tab-size:4; }
-.prose p.is-empty::before { color:var(--muted); }
 .app :is(.brand,.mode-switch button,.view-bar button,.format-row button,.drawing-tools button) { transition:background-color 125ms, color 125ms, transform 160ms var(--ease-out); }
 .app :is(.brand,.mode-switch button,.view-step,.format-row button,.drawing-tools button):active { transform:scale(.97); }
 .app :is(button,select):focus-visible { outline:1.5px solid color-mix(in srgb,var(--text) 55%,transparent); outline-offset:1px; }
@@ -359,6 +367,9 @@ ul[data-type="taskList"] input { width: 15px; height: 15px; accent-color: var(--
   height:100%;
   color:var(--muted);
   font-size:14px;
+  background:var(--bg);
+}
+.opening-document > span, .opening-document[role=alert] {
   animation:reveal-opening .2s .4s both;
 }
 .opening-document button { margin-top:8px; background:none; border:none; color:var(--accent); text-decoration:underline; }
@@ -465,7 +476,7 @@ ul[data-type="taskList"] input { width: 15px; height: 15px; accent-color: var(--
   .app .bubble:not(.docked) .primary-tools button { min-width:0; padding-inline:clamp(4px,1.8vw,7px); }
 }
 
-.starting-page { display:flex; align-items:center; justify-content:space-between; width:100%; padding:12px; }
+.starting-page { display:flex; height:100%; background:var(--bg); align-items:flex-start; justify-content:space-between; width:100%; padding:12px; }
 .starting-page span,.starting-page i { height:44px; border-radius:var(--tray); background-color:var(--faint); }
 .starting-page span { background-size:25px; background-position:12px center; width:min(42vw,335px); }
 .starting-page i:first-of-type { position:absolute; left:12px; top:40%; width:46px; height:176px; }

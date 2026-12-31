@@ -12,7 +12,7 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  background:linear-gradient(#fbf1da, #f3e0bd);
+  background:linear-gradient(#fbf1da, var(--horizon));
 }
 .intro::before, .intro::after {
   content:""; position:absolute; pointer-events:none; z-index:-1;
@@ -20,30 +20,29 @@
 .intro::before {
   inset:0 0 auto; height:155%;
   background:url("/textures/press.webp") center / 100% 100% no-repeat;
-  mask-image:linear-gradient(black 78%,transparent);
+  /* Blend the printed edge into the canvas exposed by elastic scrolling. */
+  mask-image:linear-gradient(transparent,black 36px,black 78%,transparent);
 }
 .intro::after {
   top:69%;left:88%;width:min(20vw,344px);aspect-ratio:1;
   transform:translate(-50%,-50%);border-radius:50%;
   background:linear-gradient(157deg,#ff9c17,#ff481a 74%);mix-blend-mode:multiply;
 }
-[data-look=dusk] .hero {background:#100e20}
+[data-look=dusk] .hero {background:var(--horizon)}
 [data-look=dusk] .intro {color:#fff4da}
-[data-look=dusk] .hero .detail {color:#fff0da}
 [data-look=dusk] .hero h1 .wet {fill:#ffb055}
 [data-look=dusk] .intro::before {
   height:115%;background-image:url("/textures/dusk.webp");
-  mask-image:linear-gradient(black 89%,transparent);
+  mask-image:linear-gradient(transparent,black 36px,black 89%,transparent);
 }
 [data-look=dusk] .intro::after {display:none}
 [data-look=dusk] .cast {filter:drop-shadow(0 0 2px #ffdda8) drop-shadow(0 4px 6px #30172d66)}
-.hero .intro .start {color:#23265f;background:#fffcf4;--ink:#23265f;--paper:#fff4da}
 /* The name keeps the first screen; the film starts a little below its middle. */
 .intro {
   position:relative; width:100%;
   box-sizing:border-box;
   min-height:55svh;
-  padding:48px 0 54px;
+  padding:34px 0 44px;
   display:flex;
   flex-direction:column;
   align-items:center;
@@ -51,13 +50,12 @@
 }
 .hero h1 { position:relative; margin:0; width:min(58vw,600px); }
 .hero h1 svg { display:block; width:100%; }
-.hero h1 .wet { position:absolute; inset:0; fill:#23265f; opacity:0; }
+.hero h1 .wet { position:absolute; inset:0; fill:var(--body); opacity:0; }
 .hero p {
   margin:20px 16px 0;
-  font:400 clamp(24px,2.92vw,42px)/1.25 Syahi,sans-serif;
+  font:400 clamp(23px,2.55vw,37px)/1.25 "Syahi Solid",sans-serif;
   text-wrap:balance;
 }
-.hero .detail { margin-top:12px; font:400 18px/24px "Syahi Solid",sans-serif; color:#474858; }
 .film { position:relative; display:flex; flex-direction:column; align-items:center; width:100%; }
 /* Ink sits on the film's top right corner. */
 .cast { position:absolute; z-index:1; bottom:calc(100% - 9px); right:calc(50% - var(--sheet)/2 + 46px); height:92px; filter:drop-shadow(0 5px 4px #4a382f40); cursor:pointer; user-select:none; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
@@ -74,41 +72,25 @@
   78% { transform:translateY(-6px) scale(.96,1.05); }
   100% { transform:none; }
 }
-.start {
-  display: inline-flex;
-  align-items: center;
-  margin-top:28px;
-  gap: 24px;
-  font-size: 22px;
-  letter-spacing: -.02em;
-  padding: 6px 6px 6px 24px;
-  border: 1px solid var(--ink);
-  border-radius: 999px;
-  background: white;
-  box-shadow: 0 0 0 5px #fff9, 0 0 0 6px #2b2f8f26;
+.start { composes:action from "./writing.module.css"; position:relative; margin-top:24px; }
+@media(min-width:651px) {
+  .hero .intro .start { font-size:22px; font-weight:400; gap:24px; }
 }
-.start span {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  background: var(--ink);
-  color: var(--paper);
-  border-radius: 50%;
-}
-.start svg { width: 23px; }
 .plane {
- position:absolute;z-index:2;left:84.2%;top:min(11svh,112px);
- display:grid;place-items:center;width:clamp(48px,6.2%,105px);min-height:44px;
+ position:absolute;z-index:2;top:min(10svh,108px);
+ display:grid;place-items:center;width:clamp(46px,5vw,80px);right:10.5%;min-height:44px;
  padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation;
  -webkit-tap-highlight-color:transparent;
 }
-.plane span {display:block;width:100%;--drift:10px}
-.plane svg {display:block;width:100%;filter:drop-shadow(0 4px 5px #42213445)}
+.plane > span:first-child {display:flex;flex-direction:row-reverse;align-items:center;width:100%;--drift:10px}
+.mode {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.day,[data-look=dusk] .night {display:none}
+[data-look=dusk] .day {display:inline}
+.plane svg:first-child {display:block;width:100%;filter:drop-shadow(0 4px 5px #42213445)}
 [data-look=dusk] .plane:focus-visible {outline-color:#fff4da}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
- .plane svg {transition:translate 240ms var(--ease-out),rotate 240ms var(--ease-out)}
- .plane:hover svg {translate:4px -3px;rotate:-6deg}
+ .plane svg:first-child {transition:translate 240ms var(--ease-out),rotate 240ms var(--ease-out)}
+ .plane:hover svg:first-child {translate:4px -3px;rotate:-6deg}
 }
 @keyframes drift {
   0%, 100% { transform: translate(0,0) rotate(0); }
@@ -121,18 +103,13 @@
   :global(#top[data-name=wait]) :is(.intro > *,.cast) { opacity:0; }
   :global(#top[data-name=go]) .intro > * { animation:appear 1000ms cubic-bezier(.3,0,.3,1) backwards; }
   :global(#top[data-name=go]) .intro > p { animation-delay:250ms; }
-  :global(#top[data-name=go]) .intro > :is(.detail,.start) { animation-delay:400ms; }
+  :global(#top[data-name=go]) .intro > .start { animation-delay:400ms; }
   :global(#top[data-name=go]) .wet { animation:dry 1600ms 700ms cubic-bezier(.4,0,.4,1) backwards; }
   :global(#top[data-name=go]) .cast { transform-origin:center bottom; animation:arrive 560ms 1200ms cubic-bezier(.27,.15,.38,1) backwards; }
   .cast svg [data-eyes] { transition:transform 260ms var(--ease-out); }
-  .plane span { animation: drift 14s ease-in-out infinite; }
-  /* Press scales, release springs back; the arrow's circle nudges its way. */
-  .start { transition: transform 600ms var(--spring); }
-  .start:active { transform: scale(.97); transition: transform 100ms var(--ease-out); }
-  .start span { transition: transform 160ms var(--ease-out); }
+  .plane > span:first-child { animation: drift 14s ease-in-out infinite; }
 }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
-  .start:hover span { transform: translateY(2px); }
   .cast:hover svg [data-eyes] { transform:scale(1.22); }
 }
 /* The stand-in face is wider; one line each, so nothing below moves when Syahi arrives. */
@@ -140,27 +117,26 @@
 @media (min-width:651px) and (max-width:1150px) {
   [data-look=dusk] .intro::before {background-size:clamp(108%,1160px,150%) 100%}
   .intro::after {left:97%;top:73%;width:17vw}
-  .hero .detail {max-width:min(64vw,480px);white-space:normal}
+  .plane { right:4%; }
 }
 @media (max-width: 650px) {
-  .hero { --sheet:min(100vw - 28px,438px); --foot:48px; min-height:calc(53svh + (var(--sheet) - 14px)*1.25 + 164px + var(--foot)); }
-  .intro { min-height:53svh; padding:32px 0 44px; }
+  .hero { --sheet:min(100vw - 28px,438px); --foot:48px; min-height:calc(44svh + (var(--sheet) - 14px)*1.25 + 164px + var(--foot)); }
+  .intro { min-height:44svh; padding:58px 0 78px; }
   .cast { height:66px; bottom:calc(100% - 7px); right:calc(50% - var(--sheet)/2 + 20px); }
   .hero h1 { width:min(72vw,310px); }
-  .hero p { font-size:23px; margin-top:14px; max-width:286px; }
-  .hero .detail { font-size:16px; line-height:22px; max-width:310px; }
-  .start { margin-top:18px; font-size:17px; padding:5px 5px 5px 17px; gap:15px; }
-  .start span { width:34px; height:34px; }
-  .start svg { width:19px; }
-  .plane { left:auto; right:2%; top:8px; width:44px; }
-  .plane span {width:88%; --drift:-4px}
+  .hero p { font-size:clamp(17px,5.1vw,24px); margin-top:16px; }
+  .start { margin-top:18px; }
+  .plane { right:10px; top:8px; width:46px; }
+  .plane > span:first-child { --drift:-4px; }
   .intro::before {background-image:url("/textures/press-phone.webp");height:142%}
-  .intro::after {left:7%;top:84%;width:min(30vw,130px)}
+  .intro::after {left:5%;top:91%;width:min(30vw,130px)}
   [data-look=dusk] .intro::before {background-image:url("/textures/dusk-phone.webp")}
 
 }
 @media(max-width:360px) {
-  .intro {padding-top:52px}
-  .intro::after {left:4%;top:85%}
+  .intro::after {left:2%;top:93%}
 }
-[data-look=dusk] .intro .detail {text-shadow:0 1px 5px #250f2f}
+@media(prefers-reduced-motion:no-preference) {
+  .film { transition:opacity 350ms ease,scale 400ms var(--ease-out); }
+  .hero:has(~ [data-feature=active]) .film:not(:has(:focus-visible)) { opacity:.3; scale:.88; }
+}

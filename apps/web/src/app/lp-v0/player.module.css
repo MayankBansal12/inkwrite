@@ -1,45 +1,43 @@
 .player {
   position:relative;
-  max-width:1100px;
-  margin:32px auto 0;
+  margin:var(--card-gap) auto 0;
   scroll-margin-top:72px;
-  --indent:36px;
-  --pad:36px;
+  --indent:max(32px, (100% - 700px) / 2);
+  --pad:var(--indent);
   --top:32px;
-  --sketch-h:196px;
-  --lamp-h:406px;
 }
 /* A sheet of its own ("your turn") is the paper; inside a card, the card is. */
 .card,.sheet {
   color:var(--body);
   position:relative;
-  background:#fffdf9;
+  background:var(--card-paper);
   border:1px solid #3928191a;
   border-radius:14px;
   box-shadow:var(--lift);
 }
 .card { overflow:clip; isolation:isolate; }
 .sheet { overflow:hidden; }
-.card .sheet { height:506px; border:none; background:none; box-shadow:none; }
+.card .sheet { height:562px; border:none; background:none; box-shadow:none; }
 .player[data-resting=true] .sheet > :global(.app) { visibility:hidden; }
-.player[data-live=false] .sheet { pointer-events:none; }
 .player [data-rest] { position:absolute; inset:0; }
-.player [data-rest][aria-hidden=true] { clip-path:inset(1px); }
 .sheet :global(.app) {
   --text:var(--body);
+  --line:color-mix(in srgb,var(--body) 19%,transparent);
   --bg:transparent;
   --accent:var(--ink);
-  --writing-font:"Lora",serif;
+  --writing-font:var(--demo-font);
   --writing-size:18px;
   --writing-spacing:29px;
   --writing-width:none;
   --radius:12px;
 }
+.sheet :global(.drawing-editor) {
+  --bg:color-mix(in srgb,var(--card-paper),white 36%);
+}
 .sheet :global(.writing-area) { display:flex; flex:1; min-height:0; }
 .sheet :global(.write-pane) { min-width:0; }
 .sheet :global(.editor-surface) { padding:0; }
 .sheet :global(.app .editor) { padding:var(--top,40px) var(--pad,48px) 10px var(--indent,48px); max-width:none; }
-.sheet :global(.starter-slot),
 .sheet :global(.editor:not(:focus-within) .slash-menu),
 .player[data-live=false] :global(.source-tools),
 .player[data-live=false] :global(.block-edit),
@@ -49,73 +47,34 @@
 .player[data-live=false] :global(.block-hint),
 .player[data-live=false] :global(.prose > p:last-child:has(br:only-child)):not(:only-child) { display:none; }
 .player[data-live=false] :global(.is-selected) { outline:none; }
-.player[data-live=false] :global(.prose) { pointer-events:none; }
 
-.sheet :global(.prose h3) { margin:0; font:600 22px/29px Lora,serif; letter-spacing:-.02em; }
+/* ProseMirror recognises a toolbar button as an input, but not its SVG.
+   Keep the pointer on the button so the editor doesn't reclaim focus. */
+.sheet :global(.source-tools button svg) { pointer-events:none; }
+.sheet :global(.prose table p.is-empty)::before { content:none; }
+.sheet :global(.prose h3) { margin:0; font:600 22px/29px var(--demo-font); letter-spacing:-.02em; }
 .sheet :global(.prose > * + *) { margin-top:12px; }
-.sheet :global(.prose > p + .node-drawing) { margin-top:18px; }
-.sheet :global(.drawing-node:not(:has(.drawing-stage))) { min-height:0; height:var(--sketch-h); }
-.sheet :global(.drawing-node > img) { width:100%; max-height:var(--sketch-h); object-fit:contain; object-position:center; }
-.sheet :global(.drawing-actions) { top:auto; bottom:calc(100% + 1px); }
 .sheet :global(.prose > .node-htmlBlock) { margin-top:20px; }
-.sheet :global(.html-node:not(.is-editing)),.player :global(.html-node:not(.is-editing) iframe) { min-height:var(--lamp-h); }
 .player :global(.html-node iframe) { pointer-events:auto; }
-.sheet :global(.html-node .block-edit) { top:-31px; right:0; }
-.player :global(.prose > h3 + p) { min-height:58px; }
-.player :global(.prose .math-render) {
-  font-size:21px;
-  padding-block:8px;
-  min-height:84px;
-  display:grid;
-  align-items:center;
+.player[data-live=true] .sheet :global(.prose > .node-htmlBlock) { margin-top:58px; }
+.player[data-live=true] .sheet :global(.html-node .block-edit) {
+  top:-48px; right:0; opacity:1; min-height:38px;
+  color:var(--ink); background:var(--ink-wash); font:500 14px/20px var(--demo-font);
 }
+.player[data-live=true] .sheet :global(.html-label) {
+  opacity:1; left:0; top:-37px; padding:0; font-size:12px;
+}
+.player[data-live=true] .card .sheet { height:auto; min-height:inherit; }
+.player[data-live=true] .sheet > :global(.app) { height:auto; }
+.player[data-live=true] .sheet :global(.write-pane) { max-height:max(640px,82svh); }
+.player[data-live=true] .sheet :global(.html-editor) { scroll-margin:82px 0 24px; }
+.player[data-live=true] .sheet :global(.editor-surface) { min-height:0; }
+.player[data-live=true] .sheet :global(.editor) { padding-bottom:24px; }
 .sheet :global(.app .math-editor textarea) { border-radius:12px; background:var(--paper); border:1px solid #47362624; }
-/* The film's first second: the lamp's light, redrawn over the sketch. */
-.reink { position:absolute; left:var(--indent); top:149px; width:calc((100% - 104px)*5/12); height:var(--sketch-h); pointer-events:none; }
-.player .try {
-  position:absolute;
-  bottom:16px;
-  right:20px;
-  border-radius:999px;
-  color:var(--ink);
-  font:500 15px/20px "DM Sans",sans-serif;
-  padding:6px 18px;
-  border:1px solid var(--ink);
-  background:#fffdf9;
-}
-.player .try::after { content:""; position:absolute; inset:-6px 0; }
-.try:hover { background:var(--ink-wash); }
-.try:disabled { visibility:hidden; }
-@media(min-width:960px) {
-  .player :global(.prose) {
-    display:grid;
-    grid-template-columns:minmax(0,5fr) minmax(0,7fr);
-    column-gap:32px;
-    grid-auto-rows:max-content;
-  }
-  .player :global(.prose > *) { grid-column:1; }
-  .player :global(.prose > .node-htmlBlock) { grid-column:2; grid-row:1/7; margin-top:0; }
-}
-@media(max-width:959px) {
-  .player { max-width:760px; --sketch-h:min(242px,(100vw - 114px)*.47); }
-  .card .sheet { height:calc(372px + var(--sketch-h) + var(--lamp-h)); }
-  .reink { width:calc(100% - var(--pad) - var(--indent)); }
-}
 @media(max-width:770px) {
-  .player {
-    --indent:20px; --pad:20px; --top:22px;
-    --sketch-h:min(242px,(100vw - 82px)*.47);
-    --lamp-h:calc(176px + min(260px,(100vw - 82px)*.479));
-    margin-top:28px;
-  }
-  .card .sheet { height:calc(362px + var(--sketch-h) + var(--lamp-h)); }
-  .sheet :global(.app .block-edit),.sheet :global(.app .drawing-actions),.sheet :global(.html-label) { display:none; }
-  .reink { top:139px; }
-  .player .try { right:16px; }
+  .player { --indent:20px; --top:22px; }
+  .card .sheet { height:calc(316px + min(280px, (100vw - 82px) * .456)); }
 }
-@media(max-width:375px) {
-  .card .sheet { height:calc(391px + var(--sketch-h) + var(--lamp-h)); }
-}
-@media(max-width:345px) {
-  .card .sheet { height:calc(420px + var(--sketch-h) + var(--lamp-h)); }
+@media(max-width:425px) {
+  .card .sheet { height:calc(369px + (100vw - 82px) * .456); }
 }

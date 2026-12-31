@@ -4,26 +4,43 @@
   left:0;
   right:0;
   z-index:20;
-  width:min(760px,100% - 16px);
+  width:min(var(--measure),100% - 40px);
   margin-inline:auto;
   display:flex;
   justify-content:space-between;
   align-items:center;
-  padding:0 20px;
-  background:#fffaf0;
+  padding:5px 6px 5px 18px;
+  background:var(--card-paper);
   border:1px solid #1d203329;
   border-radius:999px;
   box-shadow:var(--lift);
-  transform:translateY(-12px);
+  transform:translateY(-18px);
   visibility:hidden;
   opacity:0;
 }
 .header[data-shown=true] { transform:none; visibility:visible; opacity:1; }
-.header a { display:inline-flex; align-items:center; gap:8px; min-height:44px; font:500 15px/20px "DM Sans",sans-serif; }
+.header > a:first-child { display:inline-flex; align-items:center; gap:8px; min-height:44px; font:500 15px/20px "DM Sans",sans-serif; }
 .header svg[role="img"] { height:17px; }
-.header a:last-child { color:var(--ink); }
-.header a:last-child svg { width:17px; }
-.header a:hover { color:var(--ink); text-decoration:underline; text-underline-offset:3px; }
-@media(prefers-reduced-motion:no-preference) {
-  .header:not([data-position=draft]) { transition:transform 220ms ease-out,opacity 220ms ease-out,visibility 220ms; }
+.start { composes:action from "./writing.module.css"; }
+.header a.start { font-size:15px; box-shadow:none; gap:10px; }
+@media(max-width:420px) {
+  .header { width:calc(100% - 16px); padding-left:12px; }
+  .header a.start { font-size:14px; }
+  .header > a:first-child { gap:4px; }
 }
+@media(prefers-reduced-motion:no-preference) {
+  .header { transition:transform 160ms ease-out,opacity 140ms ease-out,visibility 160ms; }
+  .header[data-shown=true] { transition:transform 220ms var(--ease-out),opacity 160ms ease-out; }
+}
+.header nav { display:flex; margin-left:auto; margin-right:24px; gap:24px; font:400 17px/44px "Syahi Solid",sans-serif; }
+.header nav a:hover { text-decoration:underline; text-underline-offset:4px; }
+@media(max-width:540px) {
+  .header nav { gap:12px; margin-right:12px; font-size:15px; }
+  .header > a:first-child svg[role=img] { display:none; }
+}
+@media(max-width:374px) {
+  .header nav { gap:10px; margin-right:8px; font-size:14px; }
+  .header a.start { gap:6px; padding-left:10px; }
+}
+[data-look=dusk] .header { --ink-body:#c1c8ff; --ink-eyes:#202136; background:#201e35; border-color:#fff2; color:#fff4da; }
+[data-look=dusk] .header .start { color:#23265f; }

@@ -62,6 +62,8 @@ function Stats({ moment }: { moment: Moment }) {
 }
 
 // Both history stores expose newest first. The slider runs left to right in time.
+const defaultIcons = { ChevronLeft, ChevronRight, RewindIcon, SkipForward };
+
 export function Rewind({
   moments,
   index,
@@ -69,7 +71,9 @@ export function Rewind({
   onDrag,
   partial,
   loadEarlier,
+  icons: { ChevronLeft, ChevronRight, RewindIcon, SkipForward } = defaultIcons,
 }: {
+  icons?: Record<keyof typeof defaultIcons, React.ComponentType<{ size: number }>>;
   moments: Moment[];
   partial?: boolean;
   loadEarlier?: () => void;

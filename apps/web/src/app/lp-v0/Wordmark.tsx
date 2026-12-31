@@ -1,3 +1,6 @@
+import { SketchIcon } from "sketchicon/server";
+import ArrowUpRight from "@sketchicon/hugeicons/icons/arrow-up-right-03";
+
 export const markBox = "0 0 440 84";
 export function Lettering({ solid = false, fill = "currentColor" }: { solid?: boolean; fill?: string }) {
   return (
@@ -7,7 +10,7 @@ export function Lettering({ solid = false, fill = "currentColor" }: { solid?: bo
       y="77"
       textLength="432"
       lengthAdjust="spacingAndGlyphs"
-      fontFamily={solid ? "Syahi Solid" : "Syahi"}
+      fontFamily={solid ? "Syahi Mark" : "Syahi"}
       fontWeight="700"
       fontSize="100"
       fill={fill}
@@ -25,9 +28,5 @@ export function Wordmark({ solid = false }: { solid?: boolean }) {
 }
 
 export function Arrow() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M4.5 19.5 19 5M5 5h14v14" />
-    </svg>
-  );
+  return <SketchIcon icon={ArrowUpRight} size="1.35em" strokeWidth={1.6} />;
 }

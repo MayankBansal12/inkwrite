@@ -1,0 +1,38 @@
+/* One paper button for entering the editor, with a compact header size. */
+.action.action {
+  display:inline-flex;
+  align-items:center;
+  justify-content:space-between;
+  width:fit-content;
+  gap:1em;
+  padding:.27em .27em .27em 1.12em;
+  color:#23265f;
+  background:#fffcf4;
+  border:1px solid #23265f;
+  border-radius:999px;
+  box-shadow:0 0 0 4px #fff5,0 0 0 5px #2b2f8f26,0 5px 14px #231c5130;
+  font:500 18px/1 "DM Sans",sans-serif;
+  letter-spacing:-.02em;
+  white-space:nowrap;
+}
+.action span {
+  display:grid;
+  place-items:center;
+  width:2em;
+  height:2em;
+  border-radius:50%;
+  background:#23265f;
+  color:#fff4da;
+}
+.action.action.action:focus-visible { outline:2px solid #23265f; outline-offset:3px; box-shadow:0 0 0 7px #ffcb72; }
+@media (prefers-reduced-motion:no-preference) {
+  .action { transition:transform 600ms var(--spring); }
+  .action:active { transform:scale(.97); transition:transform 100ms var(--ease-out); }
+  .action span { transition:transform 160ms var(--ease-out); }
+}
+@media (prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine) {
+  .action:hover span { transform:translate(1px,-2px); }
+}
+@media(max-width:650px) {
+  .action.action { font-size:17px; }
+}

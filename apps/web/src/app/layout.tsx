@@ -4,10 +4,10 @@ import "./fonts.css";
 import "@/editor/styles.css";
 
 export const metadata: Metadata = {
-  title: "Inkwrite",
+  title: "inkwrite",
   metadataBase: new URL("https://inkwrite.page"),
   icons: { icon: { url: "/ink-tab.svg", type: "image/svg+xml", sizes: "any" } },
-  description: "Write, draw and revise in one document. Choose how it reads when you're ready to share.",
+  description: "the best writing experience on the internet.",
 };
 
 export const viewport: Viewport = {

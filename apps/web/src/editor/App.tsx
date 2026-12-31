@@ -457,7 +457,9 @@ function Workspace({jump,fileId, open, library, showLibrary, chat, showChat}:Wor
     <button onClick={() => window.location.reload()}>Retry</button>
     <button onClick={browse}>All documents</button>
   </div>;
-  if (opening === "loading") return <div className="opening-document" role="status">Opening document…</div>;
+  if (opening === "loading") return <output className="opening-document" data-theme={appearance.prefs.theme}>
+    <span>Opening document…</span>
+  </output>;
 
   return (
     <div className={`app desk mode-write${centered ? " focused-writing" : ""}${library ? " browsing" : ""}`}

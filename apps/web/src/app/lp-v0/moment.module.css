@@ -1,95 +1,135 @@
+/* Adjacent gradients share a stop. Dots fade out before each join. */
 .moment {
-  /* A stacking context, so the ambient layer (z-index −1) sits over the
-     painting and under everything else. */
   position:relative;
   isolation:isolate;
-  padding:68px 20px;
-  background:center / 100% 100% no-repeat;
-  scroll-margin-top:12px;
+  --space:clamp(48px,7svh,80px);
+  padding:var(--space) max(20px, (100% - var(--measure)) / 2);
+  scroll-margin-top:64px;
+  background:linear-gradient(var(--from),var(--to));
+  color:#fff6df;
+  --card-gap:32px;
+  --dots:#a6c6ff28;
+  --transport:#fff4da;
 }
-/* The painting sits on ::before over a 32 × 12 preview in its own tones (and
-   its average colour, which paints even before the preview decodes), so the
-   band never shows white. The painting is only fetched once the page has
-   loaded and the band is about a screen away (data-near), and fades in once
-   decoded (see page.tsx). Without JavaScript the head script never marks the
-   page as painting, and every band shows its painting straight away. */
 .moment::before {
   content:"";
   position:absolute;
   inset:0;
   z-index:-1;
-  background:center / 100% 100% no-repeat;
+  pointer-events:none;
+  background:
+    radial-gradient(circle,var(--dots) 1.15px,transparent 1.6px) 0 0 / 7px 7px,
+    radial-gradient(circle,var(--dots) 1.15px,transparent 1.6px) 3.5px 3.5px / 7px 7px;
+  mask-image:radial-gradient(ellipse 42% 42% at 0 54%,black,transparent),
+    radial-gradient(ellipse 46% 40% at 100% 45%,black,transparent);
 }
-.moment[id="lamp"] { background-color:#f3e0bd; background-image:url("data:image/webp;base64,UklGRmwAAABXRUJQVlA4IGAAAADwAwCdASogAAwAPm0skkWkIqGYBABABsSgCdACHhiNWyKRXBtlfZNkAP78HIHb05/NF9YzYxFKoY6h+IunvZY7YMt2Drj1QSILshtXnETMRc8PYf636eD5kkwikVEQAAA="); }
-.moment[id="lamp"][data-near]::before, :global(#top:not([data-painting])) .moment[id="lamp"]::before { background-image:url("./day-late.webp"); }
-.moment[id="together"] { background-color:#d7b17e; background-image:url("data:image/webp;base64,UklGRnYAAABXRUJQVlA4IGoAAACwBACdASogAAwAPrVKn0onJCKhsAgA4BaJagCdMoMYLKNz/4DxhxaVbOBaMfEAAP7nEycFLnioTK9dofYU+zSJKTzHDnIPhKYizundkd2wL1r6xq8a/PVTv3OgQ2EraM3STGML+sdNAAAA"); }
-.moment[id="together"][data-near]::before, :global(#top:not([data-painting])) .moment[id="together"]::before { background-image:url("./day-pool.webp"); }
-.moment[id="rewind"] { background-color:#5e5d84; background-image:url("data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAADQAwCdASogAAwAPrVKnkonJCKhsAgA4BaJYwCdACHcawvX/6eP7IAA/ssDVTbFLhusOy3DBNLx4WUmshD9vONsNatmEnCIwAA="); }
-.moment[id="rewind"][data-near]::before, :global(#top:not([data-painting])) .moment[id="rewind"]::before { background-image:url("./day-rewind.webp"); }
-.moment[id="ask-ink"] { background-color:#565888; background-image:url("data:image/webp;base64,UklGRmYAAABXRUJQVlA4IFoAAACwAwCdASogAAwAPm0skkWkIqGYBABABsSgCdACHf/g/hwU2Xbe6AD+7n1WZc36gjw6ud/ih5zH6ICeIo7h0geJ9m/W+8wwGA9SUBZfahDhRtPFgovIM50AAAA="); }
-.moment[id="ask-ink"][data-near]::before, :global(#top:not([data-painting])) .moment[id="ask-ink"]::before { background-image:url("./day-evening.webp"); }
-.moment[id="why"] { background-color:#5c486c; background-image:url("data:image/webp;base64,UklGRmwAAABXRUJQVlA4IGAAAADQAwCdASogAAwAPm0skkWkIqGYBABABsSgCdMoADTqGYy+5JaCf1IA/uvZKS07fuTzTt0Z+KDi7FLGCl481cYF5nIN8jN4Ec1+7wv+7q4wHCI+Lh0Wly6sXU5oNWxoAAA="); }
-.moment[id="why"][data-near]::before, :global(#top:not([data-painting])) .moment[id="why"]::before { background-image:url("./day-note.webp"); }
-.moment[id="your-turn"] { background-color:#4e3f3f; background-image:url("data:image/webp;base64,UklGRoIAAABXRUJQVlA4IHYAAAAQAwCdASogAAwAAUAmJZgCdMoJYBhf4HogMDWVCGWDSyAA/v5JPuuMcaBoUnMEIkkkQJFPeSvWDKFC5qTozNr/EyvUXO8Z3IegEimcE/xxxC+t73WZkpwckFNfQIDQ2vEbdcRHaYltC7Gd4o/RlJTbfmZx1AAA"); }
-.moment[id="your-turn"][data-near]::before, :global(#top:not([data-painting])) .moment[id="your-turn"]::before { background-image:url("./day-turn.webp"); }
-.moment[id="your-turn"] { scroll-margin-top:28px; }
-.moment:is([id="rewind"],[id="ask-ink"],[id="why"],[id="your-turn"]) { color:#fff6df; }
-.moment > h2, .moment > p { max-width:640px; margin:0 auto; }
-.moment > h2 {
-  font:700 40px/48px Syahi,sans-serif;
-  margin-bottom:16px;
-  text-wrap:balance;
+/* The light-to-dark change runs behind the collaboration demo, leaving
+   the text at either end on a solidly light or dark part of the gradient. */
+.moment[id=sketch] {
+  --from:var(--horizon); --to:#f8e4c5; --dots:#25399225; color:var(--body);
 }
-.moment > h2 + p {
-  font:400 20px/29px "Syahi Solid",sans-serif;
-  text-wrap:balance;
+[data-look=dusk] .moment[id=sketch] { --to:#201a32; color:#fff4da; }
+.moment[id=diagram] {
+  --from:#f8e4c5; --to:#f4d6b2;
+  --dots:#25399233;
+  color:var(--body);
 }
-.moment > p + p { margin-top:12px; text-wrap:pretty; }
-/* Round 9 entrances (Entrances.tsx): heading, body, card; 60 ms apart. */
-@media(prefers-reduced-motion:no-preference) {
-  .moment > [data-enter=wait] { opacity:0; transform:translateY(12px); }
-  .moment > [data-enter=go] {
-    transition:opacity 520ms var(--enter) var(--stagger,0ms), transform 520ms var(--enter) var(--stagger,0ms);
-  }
-  /* Until its painting has decoded, a band shows only its preview. */
-  .moment::before, .moment > [data-ambient] { transition:opacity 300ms ease; }
-  :global(#top[data-painting]) .moment:not([data-painted])::before,
-  :global(#top[data-painting]) .moment:not([data-painted]) > [data-ambient] { opacity:0; }
+.moment[id=together] {
+  --from:#f4d6b2; --to:#625679;
+  --dots:#512c8430;
+  color:var(--body);
+  background:linear-gradient(var(--from),#ecc7ad 23%,#d6aaa1 44%,#9a7b91 72%,var(--to));
 }
-@media(max-width:650px) {
-  .moment { padding-block:52px; }
-  .moment > h2 { font-size:30px; line-height:34px; }
-  .moment > h2 + p { font-size:18px; line-height:26px; }
-  .moment[id="lamp"] { background-image:url("data:image/webp;base64,UklGRmoAAABXRUJQVlA4IF4AAACQAwCdASoMACAALk02m02hJCQkBABMSxgE6ZQARI1qQJhak+AAAP77iH/r2cCj79Oxv6pT9Ct9WspewT9s28c88IyyyntKC5a/yjfbjvnl9qNIjEP2nipjmoOrQAAA"); }
-  .moment[id="lamp"][data-near]::before, :global(#top:not([data-painting])) .moment[id="lamp"]::before { background-image:url("./day-late-phone.webp"); }
-  .moment[id="together"] { background-image:url("data:image/webp;base64,UklGRmYAAABXRUJQVlA4IFoAAABwBACdASoMACAAPrVKoUmnJCOhMAgA4BaJbACdMoR7KIJHwn8umLM2wlsqQAD++WjoNJMtP/+Jwtv0EzHY2C8fFrZ1JxuUZ7BObkNN56wn8siDUzROt04WAAA="); }
-  .moment[id="together"][data-near]::before, :global(#top:not([data-painting])) .moment[id="together"]::before { background-image:url("./day-pool-phone.webp"); }
-  .moment[id="rewind"] { background-image:url("data:image/webp;base64,UklGRlgAAABXRUJQVlA4IEwAAAAwAwCdASoMACAAPrVMoUqnJCMhsAgA4BaJQBOgBZd7BHCAAP7pmus6IHb8ZdJ+hq/5KoPX5UMc1pCYvFLuH0xn8ckeYgjDQmtZEAAA"); }
-  .moment[id="rewind"][data-near]::before, :global(#top:not([data-painting])) .moment[id="rewind"]::before { background-image:url("./day-rewind-phone.webp"); }
-  .moment[id="ask-ink"] { background-image:url("data:image/webp;base64,UklGRmwAAABXRUJQVlA4IGAAAAAQBACdASoMACAAPm0qkUWkIqGYBABABsSgCdMoADTqwTpywt8EqIVnQAD+7nJduMg9bX6iX62809KW3y2ZSCV4sD+9XVE9+XqTPRiDakZe3OICUx5c71I6Ht1hMhQkAAA="); }
-  .moment[id="ask-ink"][data-near]::before, :global(#top:not([data-painting])) .moment[id="ask-ink"]::before { background-image:url("./day-evening-phone.webp"); }
-  .moment[id="why"] { background-image:url("data:image/webp;base64,UklGRmIAAABXRUJQVlA4IFYAAACQAwCdASoMACAAPm0uk0WyIqGYBAEgBsSgCdMoAE8PMV8ZKOcAAP7urf+u4W6dvLEMi7Y827SeuTZMw2V6Nz3cIvgxGBi+JgWYNn+3AvB4YTgnddSAAA=="); }
-  .moment[id="why"][data-near]::before, :global(#top:not([data-painting])) .moment[id="why"]::before { background-image:url("./day-note-phone.webp"); }
-  .moment[id="your-turn"] { background-image:url("data:image/webp;base64,UklGRoYAAABXRUJQVlA4IHoAAAAwBACdASoMACAAPm0skkWkIqGYBABABsSgCdMoAKRrdCyXDZ0wv9KRFAAA/v9wNgotodXFG/M3faeW4IrRqfiJHkfD/S1v7/o/ysS4rbIzI4D5zOi9blLv2+dY1C+Cdbaljf8Wc7LHWxCtFeGizabWRGymT73ajCAAAA=="); }
-  .moment[id="your-turn"][data-near]::before, :global(#top:not([data-painting])) .moment[id="your-turn"]::before { background-image:url("./day-turn-phone.webp"); }
+/* The editor's floating permission menu can extend into Rewind. */
+.moment[id=together]:has([aria-expanded=true]) { z-index:1; }
+
+.moment[id=rewind] { --from:#625679; --to:#343965; }
+.moment[id=ask-ink] { --from:#343965; --to:#2b2a52; }
+[data-look=press] .moment[id=faq] {
+  --shore:clamp(100px,11vw,190px);
+  padding-bottom:calc(var(--space) + var(--shore));
+  background:linear-gradient(var(--from),var(--to) calc(100% - 12px),#344583 calc(100% - 2px));
+}
+[data-look=press] .moment[id=faq]::after {
+  content:"";
+  position:absolute;
+  pointer-events:none;
+  inset:auto 0 0;
+  height:var(--shore);
+  z-index:-1;
+  background:linear-gradient(transparent 60%,#344583),url(/textures/press.webp) center 72% / 100% 210% no-repeat;
+  mask-image:linear-gradient(transparent,black 35%);
+}
+.moment[id=pricing] {
+  --from:#2b2a52; --to:#f6dbb9;
+  background:linear-gradient(var(--from),#68567d 30%,#c19195 64%,var(--to));
+}
+.moment[id=faq] { --from:#f6dbb9; --to:#f8ebcf; color:var(--body); --dots:#25399225; }
+.moment[id=your-turn] {
+  --from:#344583; --to:var(--day-sky); --dots:#ffeed044;
+  background:linear-gradient(var(--from),#3050a1 32%,#4c78c9 65%,var(--to));
 }
 
-/* Tint the painted backgrounds only. The interactive paper stays light. */
-[data-look=dusk] .moment {
-  color:#fff4da;
-  --shade:linear-gradient(#17143077,#1a163580);
-}
-[data-look=dusk] .moment::after {
-  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:var(--shade);
-}
-[data-look=dusk] .moment[id=lamp] {
-  --shade:radial-gradient(ellipse at 85% 78%,#833a2638,transparent 58%),
-    linear-gradient(#100e20,#151331ea 28%,#211633de);
+[data-look=dusk] .moment[id=diagram] {
+  --from:#201a32; --to:#2b223e; --dots:#d7c0ff30; color:#fff4da;
 }
 [data-look=dusk] .moment[id=together] {
-  --shade:linear-gradient(#211633de,#24162fd9 45%,#17143077);
+  --from:#2b223e; --to:#35304d; --dots:#ffcc8533; color:#fff4da;
+  background:linear-gradient(var(--from),#3c2944 60%,var(--to));
 }
-[data-look=dusk] .moment[id=your-turn] {
-  --shade:linear-gradient(#1a163580,transparent 55%,#100e20);
+[data-look=dusk] .moment[id=rewind] { --from:#35304d; --to:#203451; }
+[data-look=dusk] .moment[id=ask-ink] { --from:#203451; --to:#222344; }
+[data-look=dusk] .moment[id=pricing] { --from:#222344; --to:#312242; background:linear-gradient(var(--from),var(--to)); }
+[data-look=dusk] .moment[id=faq] { --from:#312242; --to:#171932; color:#fff4da; }
+[data-look=dusk] .moment[id=your-turn] { --from:#171932; --to:var(--midnight); background:linear-gradient(var(--from),var(--to)); color:#fff4da; }
+
+:is(.moment,.feature) > h2, :is(.moment,.feature) > p { max-width:100%; margin:0; }
+:is(.moment,.feature) > h2 {
+  font:700 clamp(32px,3.7vw,46px)/1.12 "Syahi Dry","Syahi Solid",sans-serif;
+  margin-bottom:12px;
+  text-wrap:balance;
+}
+:is(.moment,.feature) > h2 + p {
+  font:400 19px/1.5 "Syahi Solid",sans-serif;
+  text-wrap:pretty;
+  max-width:100%;
+}
+/* Keep the closing invitation clear of Ink, perched on the right edge. */
+.moment[id=your-turn] > h2 + p { max-width:calc(100% - 112px); text-wrap:balance; }
+@media(max-width:790px) {
+  .moment[id=your-turn] > h2 + p { max-width:calc(100% - 68px); }
+}
+@media(max-width:770px) {
+  .moment { --card-gap:28px; }
+}
+/* Sections below the tour enter only once. */
+@media(prefers-reduced-motion:no-preference) {
+  .moment > [data-enter=wait] { opacity:.45; transform:translateY(12px); }
+  .moment > [data-enter=go] {
+    transition:opacity 380ms var(--section-ease) var(--stagger,0ms), transform 380ms var(--section-ease) var(--stagger,0ms);
+  }
+}
+@media(max-width:650px) {
+  .moment { --space:40px; }
+  :is(.moment,.feature) > h2 { font-size:clamp(25px,7.4vw,33px); line-height:1.15; }
+  :is(.moment,.feature) > h2 + p { font-size:17px; line-height:25px; }
+  .moment::before { opacity:.45; }
+}
+[data-look=press] .moment:is([id=sketch],[id=diagram]) { --transport:#23265f; }
+/* Give the transport beneath a card room without changing the spacing
+   between the end of one demonstration and the next title. */
+.moment[data-feature] { padding-block:24px 72px; }
+.moment[id=sketch], .moment[id=rewind] { overflow:clip; }
+.moment[id=your-turn] > [data-ambient] { mask-image:linear-gradient(transparent,#000 25% 54%,transparent 96%); }
+
+@media(prefers-reduced-motion:no-preference) {
+  .feature {
+    transition:opacity 350ms ease, scale 400ms cubic-bezier(.22,1,.36,1);
+  }
+  .moment[data-feature=dim] .feature:not(:has(:focus-visible)) {
+    opacity:.3;
+    scale:.84;
+  }
+  .moment[id=pricing] > :not([data-enter]) { transition:opacity 350ms ease; }
+  .moment[data-feature=active] ~ [id=pricing]:not(:focus-within) > * { opacity:.3; }
 }

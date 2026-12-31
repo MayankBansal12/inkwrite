@@ -19,9 +19,9 @@ const heading = (value: string): JSONContent => ({ type: "heading", attrs: { lev
 export const starters: Record<Starter, JSONContent> = {
   research: { type: "doc", content: [
     heading("A room with an echo"),
-    paragraph("How long does a clap linger in the hall once the audience arrives? Sabine's estimate:"),
+    paragraph("How long does a clap linger in a hall of volume V?"),
     { type: "mathBlock", attrs: { latex: "T_{60} \\approx 0.161 \\frac{V}{A}" } },
-    paragraph(),
+    paragraph("A full house absorbs more sound. Double the absorption A and the echo lasts half as long."),
   ]},
   engineering: { type: "doc", content: [
     heading("A delay you can hear"),
@@ -30,7 +30,7 @@ export const starters: Record<Starter, JSONContent> = {
     { type: "codeBlock", attrs: { language: "typescript" }, content: [
       text("for (let n = d; n < N; n++)\n  y[n] = x[n] + 0.4 * x[n - d]"),
     ]},
-    paragraph(),
+    paragraph("At 48,000 samples per second, a delay of 4,800 samples gives one echo a tenth of a second later."),
   ]},
   journal: { type: "doc", content: [
     heading("The last ferry"),

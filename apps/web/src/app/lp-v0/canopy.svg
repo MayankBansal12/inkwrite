@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 680" fill="#191632">
+  <!-- Each spray follows a different arc, with leaves seen at different angles. -->
+  <defs>
+    <path id="leaf" d="M0 0Q12-23 44-18Q68-14 86-21C70 3 35 29 0 0"/>
+    <g id="spray">
+      <path d="M-4 4Q70 2 151-41Q74-6-4-4"/>
+      <use href="#leaf" transform="translate(6 -1) rotate(-54) scale(.86 .65)"/>
+      <use href="#leaf" transform="translate(24 0) rotate(68) scale(1.23 1)"/>
+      <use href="#leaf" transform="translate(62 -8) rotate(-33) scale(1.02 .96)"/>
+      <use href="#leaf" transform="translate(81 -13) rotate(29) scale(.98 .63)"/>
+      <use href="#leaf" transform="translate(113 -26) rotate(-52) scale(.8 .5)"/>
+      <use href="#leaf" transform="translate(137 -36) rotate(-8) scale(.88 .9)"/>
+    </g>
+    <g id="bough">
+      <path d="M-25 17Q90 13 195-28L330-53L195-36Q100-5-25-15"/>
+      <use href="#spray" transform="translate(0 -4) rotate(-65) scale(1.1)"/>
+      <use href="#spray" transform="translate(29 2) rotate(72) scale(1.35 1.15)"/>
+      <use href="#spray" transform="translate(96 -6) rotate(38) scale(.82 -.95)"/>
+      <use href="#spray" transform="translate(117 -8) rotate(-39) scale(1.2 1.4)"/>
+      <use href="#spray" transform="translate(210 -34) rotate(15) scale(1.08)"/>
+      <use href="#spray" transform="translate(276 -46) rotate(-16) scale(.95 -.9)"/>
+    </g>
+  </defs>
+  <path d="M-12 280Q143 265 318 171L489 77L320 157Q125 225-12 216"/>
+  <use href="#bough" transform="translate(20 230) rotate(-26) scale(1.35)"/>
+  <use href="#bough" transform="translate(140 234) rotate(60) scale(1 .78)"/>
+  <use href="#bough" transform="translate(340 150) rotate(12) scale(.82 .83)"/>
+  <use href="#bough" transform="translate(-80 422) rotate(36) scale(.8 -.94)"/>
+</svg>

@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Maximize, Minimize, Pause, Play } from "lucide-react";
+import { CodeXml, Maximize, Minimize, Pause, Pencil, Play, Sigma, Type } from "./icons";
 import { chapters } from "./cues";
 import { films, startFilm } from "./film";
 import styles from "./demo.module.css";
 
+const icons = {write:Type, sketch:Pencil, maths:Sigma, diagram:CodeXml};
 const phone = "(max-width: 650px)";
 const clock = (time: number) => Math.floor(time / 60) + ":" + String(Math.floor(time % 60)).padStart(2, "0");
 
@@ -115,15 +116,15 @@ export function Demo() {
   }
 
   // Until the first play there is no media request, so use an estimated range.
-  const length = duration || 60;
-  const current = chapters.findLast(c => c.at <= elapsed) ?? chapters[0];
+  const length = duration || 20;
+  const current = chapters.findLast(c => c.at <= elapsed);
   const label = playing ? "Pause demo" : "Play demo";
-  return <figure ref={frame} className={styles.sheet} aria-label="Inkwrite demo" data-ready={ready}>
+  return <figure ref={frame} className={styles.sheet} aria-label="inkwrite demo" data-ready={ready}>
     <figcaption className={styles.bar}>
       <button type="button" ref={control} className={styles.toggle} aria-label={label} onClick={toggle}>
         {playing ? <Pause size={16} fill="currentColor"/> : <Play size={16} fill="currentColor"/>}
       </button>
-      <span>{started ? current.caption : "Inkwrite in a minute"}</span>
+      <span>{started ? current?.caption ?? "Can one sound cancel another?" : "inkwrite in 20 seconds"}</span>
       <time>{duration > 0 && `${clock(elapsed)} / ${clock(duration)}`}</time>
       <button type="button" aria-label={expanded ? "Exit fullscreen" : "Full screen"} onClick={enlarge}>
         {expanded ? <Minimize size={18}/> : <Maximize size={18}/>}
@@ -138,7 +139,7 @@ export function Demo() {
         <source media={phone} srcSet={films.posterPhone}/>
         <img src={films.poster} alt="" fetchPriority="low" decoding="async"/>
       </picture>
-      <video ref={video} aria-label="Writing in Inkwrite" muted playsInline loop preload="none"
+      <video ref={video} aria-label="Writing in inkwrite" muted playsInline loop preload="none"
         suppressHydrationWarning data-started={started} onClick={toggle}
         onPlaying={() => {
           if (frame.current?.querySelector("a:focus")) control.current?.focus({ preventScroll: true });
@@ -161,8 +162,11 @@ export function Demo() {
         </a>)}
     </div>
     <div role="group" aria-label="Jump to a chapter" className={styles.chapters}>
-      {chapters.map(c => <button key={c.label} type="button" disabled={!ready} aria-current={current === c ? "true" : undefined}
-        onClick={() => seek(c.at, true)}>{c.label}</button>)}
+      {chapters.map(c => {
+        const Icon = icons[c.label];
+        return <button key={c.label} type="button" disabled={!ready} aria-current={current === c ? "true" : undefined}
+          onClick={() => seek(c.at, true)}><Icon aria-hidden size={17}/>{c.label}</button>;
+      })}
     </div>
   </figure>;
 }
