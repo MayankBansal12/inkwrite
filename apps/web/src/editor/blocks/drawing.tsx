@@ -6,7 +6,7 @@ import { GripVertical, Maximize2, Pencil } from "lucide-react";
 import { svgDataUrl } from "../render";
 import type { ExcalidrawFreeDrawElement } from "@excalidraw/excalidraw/element/types";
 import { FirstStroke } from "./FirstStroke";
-import type { DrawingHandle } from "./DrawingEditor";
+import type { DrawingHandle, Scene } from "./DrawingEditor";
 import { captionPlugin, newDrawings, checkpointAttrs, editSelectedNode, exitAfter, setBlockAttrs, useEditRequest } from "./shared";
 
 export const loadDrawingEditor = () => import("./DrawingEditor");
@@ -31,8 +31,21 @@ function markedPreview(svg:string,label?:string) {
 
 function DrawingView({ node, editor, getPos, deleteNode, selected, decorations }: NodeViewProps) {
   const svg = String(node.attrs.svg ?? "");
+  // A draft checkpoint can contain vectors before the SVG was ready.
+  // Rebuild only the visible preview so reopening it does not count as an edit.
+  const scene: Scene | null = node.attrs.scene;
+  const [recovered, setRecovered] = useState<{ scene: Scene; svg: string }>();
+  useEffect(() => {
+    if (svg || !scene?.elements?.length) return;
+    let active = true;
+    loadDrawingEditor().then(module => module.drawingSvg(scene)).then(result => {
+      if (active) setRecovered({ scene, svg: result });
+    }).catch(() => { /* The editable vectors are still available. */ });
+    return () => { active = false; };
+  }, [scene, svg]);
+  const preview = svg || (recovered && recovered.scene === scene ? recovered.svg : "");
   const label=decorations.find(mark=>mark.spec.label)?.spec.label;
-  const previewUrl=useMemo(()=>svgDataUrl(markedPreview(svg,label)),[svg,label]);
+  const previewUrl=useMemo(()=>svgDataUrl(markedPreview(preview,label)),[preview,label]);
   const [open, setOpen] = useState(() => editor.isEditable && !svg && !node.attrs.scene &&
     (newDrawings.has(node) || !editor.extensionManager.extensions.some(ext => ext.name === "inkwritePresence")));
   const [expanded, setExpanded] = useState(false);
@@ -306,10 +319,10 @@ function DrawingView({ node, editor, getPos, deleteNode, selected, decorations }
             onClick={() => { const pos = getPos(); if (pos !== undefined) editor.chain().focus().setNodeSelection(pos).run(); }}>
             <GripVertical size={16} />
           </button>
-          {!svg && <span className="cloud-drawing-pending">Drawing in progress…</span>}
-          {svg && <img src={previewUrl} alt="Drawing" onPointerEnter={loadDrawingEditor} draggable={false} onClick={edit} />}
+          {!preview && <span className="cloud-drawing-pending">Drawing in progress…</span>}
+          {preview && <img src={previewUrl} alt="Drawing" onPointerEnter={loadDrawingEditor} draggable={false} onClick={edit} />}
           <div className="drawing-actions" onPointerEnter={loadDrawingEditor}
-            style={svg ? undefined : { position: "static", opacity: 1 }}>
+            style={preview ? undefined : { position: "static", opacity: 1 }}>
             <button title="Edit drawing" onClick={edit}><Pencil size={14}/> Edit</button>
             <button title="Open expanded" onClick={() => {
               edit(); setExpanded(true);

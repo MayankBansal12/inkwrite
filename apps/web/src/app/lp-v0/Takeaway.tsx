@@ -3,6 +3,7 @@ import type { Editor as Instance, JSONContent } from "@tiptap/react";
 import { PenTool, Sigma, Table2 } from "./icons";
 import { ITEMS } from "@/editor/slash";
 import { Editor } from "@/editor/Editor";
+import { pendingBlocks } from "@/editor/blocks/shared";
 import { Arrow } from "./Wordmark";
 import { navigating } from "./navigation";
 import { docFromText, draftKey, positionAt, slashFirst } from "./draft";
@@ -21,9 +22,34 @@ function isBlank(editor:Instance) {
 function saved(): Saved | null {
   try { return JSON.parse(localStorage.getItem(draftKey) || "null"); } catch { return null; }
 }
-function textOf(editor: Instance) {
-  return editor.getText({ blockSeparator: "\n" });
+function preserve(editor: Instance, doc: JSONContent, starter?: Starter, opened?: string) {
+  const section = document.getElementById("your-turn");
+  const scroll = editor.view.dom.closest(".write-pane")?.scrollTop ?? 0;
+  try {
+    const text = editor.getText({ blockSeparator: "\n" });
+    localStorage.setItem(draftKey, JSON.stringify({ opened, doc, text, head: editor.state.selection.head, scroll, starter }));
+    section?.removeAttribute("data-unsaved");
+  } catch {
+    section?.setAttribute("data-unsaved", "");
+  }
 }
+
+// A source field gaining focus or a pagehide just after Open can repeat
+// the same snapshot. Keep the association with the file we just created.
+function saveSnapshot(editor: Instance, doc: JSONContent, starter?: Starter) {
+  const previous = saved();
+  const opened = JSON.stringify(previous?.doc) === JSON.stringify(doc) ? previous?.opened : undefined;
+  preserve(editor, doc, starter, opened);
+}
+
+// A canvas can still be exporting its preview when Open or pagehide fires.
+// Keep its vectors now. The workspace can regenerate the preview on load.
+function checkpoint(editor: Instance) {
+  const pending = pendingBlocks(editor);
+  if (pending) saveSnapshot(editor, pending);
+  return pending;
+}
+
 // What the editor opens with: the saved document if the plain field still
 // holds its text, otherwise the field's text as paragraphs.
 function initialDraft(text: string) {
@@ -94,7 +120,8 @@ export function Draft({ field, instance, shown, takeOver }: {
         else if (run) editor.view.dispatch(editor.view.state.tr.insertText(run));
       }
       judge(editor);
-      preserve(editor, JSON.stringify(editor.getJSON()) === JSON.stringify(draft.doc) ? draft.opened : undefined);
+      const doc = editor.getJSON();
+      preserve(editor, doc, starter.current, JSON.stringify(doc) === JSON.stringify(draft.doc) ? draft.opened : undefined);
       // takeOver mounts Open synchronously, before the held keys above replay.
       if (pen?.openDraft) {
         pen.openDraft = false;
@@ -142,7 +169,7 @@ export function Draft({ field, instance, shown, takeOver }: {
       if (pane) pane.scrollTop = 0;
       current.view.focus();
       judge(current);
-      preserve(current);
+      preserve(current, current.getJSON(), starter.current);
     }
     const target = document.getElementById("your-turn");
     if (!target) return;
@@ -153,6 +180,34 @@ export function Draft({ field, instance, shown, takeOver }: {
       target.removeEventListener("take-pen", focus);
       target.removeEventListener("beforeinput", typeDuringScroll, true);
       target.removeEventListener("starter", choose);
+    };
+  }, [shown, instance]);
+
+  useEffect(() => {
+    const editor = instance.current;
+    if (!shown || !editor) return;
+    const dom = editor.view.dom;
+    function sourceChanged() {
+      if (!editor || editor.isDestroyed) return;
+      const pending = pendingBlocks(editor);
+      if (pending) starter.current = undefined;
+      // Also save when the source has been edited back to its original value.
+      judge(editor);
+      saveSnapshot(editor, pending ?? editor.getJSON(), starter.current);
+    }
+    function savePending() {
+      if (editor && !editor.isDestroyed) checkpoint(editor);
+    }
+    function onVisibility() {
+      if (document.hidden) savePending();
+    }
+    dom.addEventListener("inkwrite:source-change", sourceChanged);
+    window.addEventListener("pagehide", savePending);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      dom.removeEventListener("inkwrite:source-change", sourceChanged);
+      window.removeEventListener("pagehide", savePending);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [shown, instance]);
 
@@ -178,17 +233,6 @@ export function Draft({ field, instance, shown, takeOver }: {
     for (const b of Array.from(section.querySelectorAll("[data-start]"))) b.setAttribute("aria-pressed", String(b.getAttribute("data-start") === (name ?? "")));
   }
 
-  function preserve(editor: Instance, opened?:string) {
-    const section = document.getElementById("your-turn");
-    const scroll = editor.view.dom.closest(".write-pane")?.scrollTop ?? 0;
-    try {
-      localStorage.setItem(draftKey, JSON.stringify({ opened, doc: editor.getJSON(), text: textOf(editor), head: editor.state.selection.head, scroll, starter: starter.current }));
-      section?.removeAttribute("data-unsaved");
-    } catch {
-      section?.setAttribute("data-unsaved", "");
-    }
-  }
-
   function insert(title:string) {
     const editor = instance.current;
     if (!editor || !isBlank(editor)) return;
@@ -202,7 +246,7 @@ export function Draft({ field, instance, shown, takeOver }: {
   return <div className="app" aria-hidden={!shown || undefined}
     style={shown ? undefined : { position: "absolute", inset: 0, visibility: "hidden" }}>
     <Editor instance={instance as React.MutableRefObject<Instance | null>} initial={draft.doc} resumeAt={draft} active
-      onChange={() => { const editor = instance.current; if (editor && done.current) { judge(editor); preserve(editor); } }} pinned={false} focus={false}
+      onChange={doc => { const editor = instance.current; if (editor && done.current) { judge(editor); preserve(editor, doc, starter.current); } }} pinned={false} focus={false}
       outline={false} closeOutline={noop} search={false} closeSearch={noop} find={noop} slashFirst={slashFirst}/>
     <fieldset className={styles.tools} aria-label="Insert a block">
       <button type="button" onClick={() => insert("Drawing")}><PenTool size={17}/>Draw</button>
@@ -252,7 +296,7 @@ export function Open({ instance }: { instance: RefObject<Instance | null> }) {
     setFailed(false);
     setBusy(true);
     try {
-      const doc = editor.getJSON();
+      const doc = checkpoint(editor) ?? editor.getJSON();
       keepTheLook(editor);
       const { createFile, load } = await import("@/editor/store");
       const previous = saved();
